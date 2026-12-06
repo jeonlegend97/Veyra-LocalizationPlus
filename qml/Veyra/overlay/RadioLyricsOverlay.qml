@@ -19,6 +19,8 @@ Item {
     readonly property real canvasTop: videoRect.y+(videoRect.height-1080*hudScale)/2
     readonly property bool horizontal: position === "bottom"
     readonly property bool sideLyrics: position === "right" || position === "left"
+    readonly property real sidePanelWidth: 360
+    readonly property real sidePanelX: position === "left" ? 1920*.015 : 1920*(1-.015)-sidePanelWidth
     readonly property bool hasTrack: !!music && music.visible !== false && String(music.audioId || "").length > 0
     readonly property int currentCueIndex: hasTrack ? Number(music.currentIndex === undefined ? -1 : music.currentIndex) : -1
     readonly property var lyricCues: hasTrack && music.cues ? music.cues : []
@@ -137,7 +139,7 @@ Item {
     function geometry() {
         let r=position === "top" ? Qt.rect(1920*.34,1080*.06,1920*.32,1080*.16)
             : horizontal ? Qt.rect(1920*.22,1080*.872,1920*.56,1080*.078)
-            : Qt.rect(position === "left" ? 1920*.015 : 1920*.765,1080*.34,1920*.22,1080*.28)
+            : Qt.rect(sidePanelX,1080*.34,sidePanelWidth,1080*.28)
         if (hudScale <= 0) return Qt.rect(0,0,0,0)
         const o=Qt.rect((topObstacle.x-canvasLeft)/hudScale,(topObstacle.y-canvasTop)/hudScale,
                         topObstacle.width/hudScale,topObstacle.height/hudScale)
@@ -355,7 +357,7 @@ Item {
                 id: metaColumn
                 objectName:"songMetadata"
                 visible:root.metadataVisible
-                x:root.position === "left" ? 1920*.015 : 1920*.765; y:root.metadataY; width:1920*.22; spacing:3
+                x:root.sidePanelX; y:root.metadataY; width:root.sidePanelWidth; spacing:3
                 Item {
                     id: songHeader
                     width:parent.width; height:Math.max(equalizer.height,songTitle.implicitHeight)

@@ -72,8 +72,10 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
         check(name+' saves',image.save(str(args.out_dir/name)));frames.append(name)
         return image
     show();check('empty music releases the surface',not value(host,'hasContent'))
+    def visible_item(item_name):
+        return next(i for i in descendants(overlay) if i.objectName()==item_name and i.isVisible())
     def face(item_name):
-        return QFontInfo(value(next(i for i in descendants(overlay) if i.objectName()==item_name and i.isVisible()), 'font'))
+        return QFontInfo(value(visible_item(item_name), 'font'))
     show('right',song())
     zh, en = face('currentVerticalLyric'), face('lyricOriginal3')
     check('default bilingual lyrics use 30px Chinese Regular and 20px English Regular Italic',
@@ -118,6 +120,20 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
             check(f'{position} {w}x{h} keeps line count',value(item,'lineCount')==1)
             check(f'{position} {w}x{h} keeps the current lyric at regular weight',value(item,'font').weight()==QFont.Normal)
     window.resize(1920,1080)
+    wrap_song=song(title='沿着海岸线穿过夜色去看城市灯火')
+    current_cue=wrap_song['cues'][1]
+    current_cue['translation']='沿着海岸线穿过夜色去看城市灯火'
+    current_cue['original']='We follow the coastline through the night to see the city lights.'
+    for position in ('right','left'):
+        show(position,wrap_song)
+        lyric, metadata=(value(overlay,n) for n in ('lyricsBounds','metadataBounds'))
+        check(position+' lyrics and metadata share a 360px column',lyric.width()==metadata.width()==360 and lyric.x()==metadata.x())
+        margin=lyric.left() if position=='left' else 1920-lyric.right()
+        check(position+' retains its edge margin',abs(margin-28.8)<.01)
+        for name in ('currentVerticalLyric','lyricOriginal3','songTitle'):
+            item=visible_item(name)
+            check(position+' '+name+' wraps without truncation',value(item,'lineCount')==2 and not value(item,'truncated'))
+        shot(position+'-wrapped.png')
     show('right',song(-1));check('intro preserves side metadata',value(overlay,'metadataVisible') and not value(overlay,'hasLyrics'))
     show('top',song(-1));check('top intro releases surface',not value(host,'hasContent'))
     show('bottom',song(-1));check('bottom intro releases surface',not value(host,'hasContent'))

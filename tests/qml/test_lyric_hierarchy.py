@@ -67,6 +67,8 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
                   0 < rows[0].opacity() < rows[2].opacity() < rows[1].opacity() == 1)
             check(label + ' past is smaller than future and current',
                   0 < rows[0].scale() < rows[2].scale() < rows[1].scale() == 1)
+            check(label + ' neighbors recede to 60% (past) and 66% (next) of the current size',
+                  abs(rows[0].scale() - .60) < 1e-6 and abs(rows[2].scale() - .66) < 1e-6)
             check(label + ' neighbors keep one line in each language',
                   value(rows[0], 'lineLimit') == value(rows[2], 'lineLimit') == 1
                   and value(rows[1], 'lineLimit') == value(overlay, 'currentLineLimit'))

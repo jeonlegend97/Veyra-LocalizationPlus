@@ -94,26 +94,32 @@ Item {
     readonly property real neighborPairHeight: lyricMetrics.height
         + (bilingualNeighbors ? sourceMetrics.height+4 : 0)
     readonly property int currentLineLimit: position === "top" || horizontal
-        || lyricsRect.height < 2*(lyricMetrics.height+sourceMetrics.height)+neighborPairHeight*1.64+28 ? 1 : 2
+        || lyricsRect.height < 2*(lyricMetrics.height+sourceMetrics.height)
+            +neighborPairHeight*(pastLyricScale+nextLyricScale)+28 ? 1 : 2
+    // Neighbors recede like a lyric player: one step away they are drawn at
+    // these fractions of the current size (past smaller than next).
+    readonly property real nextLyricScale: .66
+    readonly property real pastLyricScale: .60
     readonly property real neighborExtent: {
-        let height=lyricMetrics.height*.86
+        let height=lyricMetrics.height*nextLyricScale
         for (let i=0;i<verticalRows.count;++i) {
             const line=verticalRows.itemAt(i)
             if (line && (hasContext || Math.abs(line.cueNumber-currentCueIndex)===1))
-                height=Math.max(height,line.textHeight*(line.beforeCenter ? .78 : .86))
+                height=Math.max(height,line.textHeight*(line.beforeCenter ? pastLyricScale : nextLyricScale))
         }
         return height
     }
-    readonly property real tallestLyric: {
-        let height=0
+    readonly property real currentLyricHeight: {
         for (let i=0;i<verticalRows.count;++i) {
             const line=verticalRows.itemAt(i)
-            if (line && (hasContext || Math.abs(line.cueNumber-currentCueIndex)<=1)) height=Math.max(height,line.textHeight)
+            if (line && line.current) return Math.max(line.textHeight,lyricMetrics.height)
         }
-        return height
+        return lyricMetrics.height
     }
+    // Space rows by the visible ink: half the current line, half the scaled
+    // neighbor and a fixed 16 px gap, so smaller neighbors stay close.
     property real rowHeight: horizontal ? lyricsRect.height
-        : Math.min(Math.max(tallestLyric,lyricMetrics.height)+16,
+        : Math.min(currentLyricHeight/2+neighborExtent/2+16,
                    Math.max(0,(lyricsRect.height-neighborExtent-8)/2))
     Behavior on rowHeight {
         enabled: root.animateMoves && !root.reducedMotion
@@ -237,7 +243,8 @@ Item {
         y: rowHorizontal ? 0 : fittedCenter-height/2
         opacity: (1-Math.min(1,Math.abs(wheelPhase))*(wheelPhase<0 ? .74 : .44))
             *Math.max(0,Math.min(1,2-Math.abs(wheelPhase)))*(root.hasContext ? .75 : 1)*edgeOpacity
-        scale: 1-.14*Math.min(1,Math.abs(wheelPhase))-.08*Math.min(1,Math.max(0,-wheelPhase))
+        scale: 1-(1-root.nextLyricScale)*Math.min(1,Math.abs(wheelPhase))
+            -(root.nextLyricScale-root.pastLyricScale)*Math.min(1,Math.max(0,-wheelPhase))
         transformOrigin: root.position === "right" ? Item.Right : root.position === "left" ? Item.Left : Item.Center
         objectName: (rowHorizontal ? "horizontalLyric" : "verticalLyric")+cueNumber
         // Orthographic cylinder projection: sin moves each line along the arc,

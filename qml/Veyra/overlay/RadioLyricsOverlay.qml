@@ -87,17 +87,14 @@ Item {
     // Fit only the bilingual pair when the selected fonts exceed that band.
     readonly property real bottomPairScale: horizontal
         ? Math.max(0,Math.min(1,(lyricsRect.height-6)/(lyricMetrics.height+sourceMetrics.height+4))) : 1
+    // Side columns show the secondary language on the neighbors too. Each
+    // neighbor language keeps exactly one elided line, so the neighbor band
+    // has a fixed height and the wheel never has to fit a wrapped neighbor.
+    readonly property bool bilingualNeighbors: sideLyrics && displayMode === 2
+    readonly property real neighborPairHeight: lyricMetrics.height
+        + (bilingualNeighbors ? sourceMetrics.height+4 : 0)
     readonly property int currentLineLimit: position === "top" || horizontal
-        || lyricsRect.height < 2*(lyricMetrics.height+sourceMetrics.height)+lyricMetrics.height*1.64+28 ? 1 : 2
-    readonly property real currentLyricHeight: {
-        for (let i=0;i<verticalRows.count;++i) {
-            const line=verticalRows.itemAt(i)
-            if (line && line.current) return line.textHeight
-        }
-        return lyricMetrics.height
-    }
-    readonly property int neighborLineLimit: position !== "top" && !horizontal
-        && lyricsRect.height >= currentLyricHeight+2*lyricMetrics.height*1.64+24 ? 2 : 1
+        || lyricsRect.height < 2*(lyricMetrics.height+sourceMetrics.height)+neighborPairHeight*1.64+28 ? 1 : 2
     readonly property real neighborExtent: {
         let height=lyricMetrics.height*.86
         for (let i=0;i<verticalRows.count;++i) {
@@ -220,12 +217,10 @@ Item {
         readonly property real wheelTravel: Math.sin(wheelAngle)/Math.sin(38*Math.PI/180)
         readonly property real wheelCompression: root.reducedMotion ? 1 : Math.cos(wheelAngle)
         readonly property real frontness: Math.max(0,1-Math.abs(wheelPhase))
-        readonly property bool softened: visible && rowHorizontal===root.horizontal && !current
-            && (root.hasContext || Math.abs(root.currentCueIndex-cueNumber)===1)
-        readonly property real softResolution: beforeCenter ? .58 : .72
         readonly property string primaryText: root.primary(sourceText,translatedText)
-        readonly property bool showOriginal: current && root.displayMode===2 && sourceText.trim().length>0
-            && translatedText.trim().length>0 && sourceText!==translatedText
+        readonly property bool showOriginal: (current || root.bilingualNeighbors) && root.displayMode===2
+            && sourceText.trim().length>0 && translatedText.trim().length>0 && sourceText!==translatedText
+        readonly property int lineLimit: current ? root.currentLineLimit : 1
         readonly property real fontFit: showOriginal ? root.bottomPairScale : 1
         // At the start of a scroll the promoted row may already use taller
         // bilingual lettering. Fit its actual transformed ink, not the old
@@ -268,16 +263,11 @@ Item {
             style:Text.Outline; styleColor:"#141418"
             horizontalAlignment:line.rowHorizontal || root.position === "top" ? Text.AlignHCenter
                 : root.position === "right" ? Text.AlignRight : Text.AlignLeft
-            wrapMode:Text.Wrap; maximumLineCount:line.current ? root.currentLineLimit : root.neighborLineLimit
+            // Neighbors are drawn at full resolution; their opacity and scale
+            // already set them back. On-screen captures of the former
+            // downsampled neighbor layer showed missing strokes in CJK glyphs.
+            wrapMode:Text.Wrap; maximumLineCount:line.lineLimit
             elide:Text.ElideRight
-            // A small, smoothly upsampled text layer softens neighbors on both
-            // the default software renderer and GPU, without shader effects.
-            // Only the two visible neighbors allocate a layer; current stays sharp.
-            layer.enabled:line.softened
-            layer.smooth:true
-            layer.sourceRect:Qt.rect(-3,-3,width+6,height+6)
-            layer.textureSize:Qt.size(Math.max(1,Math.ceil((width+6)*line.softResolution)),
-                                      Math.max(1,Math.ceil((height+6)*line.softResolution)))
         }
         Text {
             id: originalLine
@@ -289,7 +279,7 @@ Item {
             font.italic:!root.hasHan(text)
             font.weight:Font.Normal; color:"#E5E5E5"; style:Text.Outline; styleColor:"#141418"
             horizontalAlignment:primaryLine.horizontalAlignment
-            wrapMode:Text.Wrap; maximumLineCount:root.currentLineLimit; elide:Text.ElideRight
+            wrapMode:Text.Wrap; maximumLineCount:line.lineLimit; elide:Text.ElideRight
         }
     }
 

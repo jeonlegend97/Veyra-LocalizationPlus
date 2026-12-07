@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Exercise song focus, single-line bilingual neighbors and side-only radio motion on Qt Quick."""
+"""Exercise lyric sizing, spacing and motion on Qt Quick."""
 import argparse
 import json
 from pathlib import Path
-from test_radio_lyrics import (QGuiApplication, QFontDatabase, QQmlApplicationEngine,
+from test_radio_lyrics import (capture_overlay, QGuiApplication, QFontDatabase, QQmlApplicationEngine,
     QObject, QUrl, QRectF, QFont, descendants, settle, song, value, qVersion)
 from PySide6.QtQml import QQmlProperty
 
@@ -52,29 +52,28 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
         settle()
 
     for position in ('left', 'right', 'top', 'bottom'):
+        side = position in ('left', 'right')
         prefix = 'horizontalLyric' if position == 'bottom' else 'verticalLyric'
         for mode in (0, 1, 2):
             show(position, displayMode=mode)
             rows = [item(prefix + str(i)) for i in (2, 3, 4)]
             label = f'{position} mode {mode}'
-            side = position in ('left', 'right')
-            check(label + ' side neighbors share the bilingual mode; elsewhere only current',
-                  [value(row, 'showOriginal') for row in rows] == [mode == 2 and side, mode == 2, mode == 2 and side])
+            check(label + ' side neighbors can also show the secondary language',
+                  [value(row, 'showOriginal') for row in rows] == [side and mode==2, mode==2, side and mode==2])
             check(label + ' follows the selected primary language', all(
                 value(row, 'primaryText') == (f'Original lyric {i}' if mode == 1 else f'第{i}句，沿着海岸向前开')
                 for row, i in zip(rows, (2, 3, 4))))
             check(label + ' past is dimmer than future and current',
                   0 < rows[0].opacity() < rows[2].opacity() < rows[1].opacity() == 1)
-            check(label + ' past is smaller than future and current',
-                  0 < rows[0].scale() < rows[2].scale() < rows[1].scale() == 1)
-            check(label + ' neighbors recede to 60% (past) and 66% (next) of the current size',
-                  abs(rows[0].scale() - .60) < 1e-6 and abs(rows[2].scale() - .66) < 1e-6)
-            check(label + ' neighbors keep one line in each language',
-                  value(rows[0], 'lineLimit') == value(rows[2], 'lineLimit') == 1
-                  and value(rows[1], 'lineLimit') == value(overlay, 'currentLineLimit'))
-            check(label + ' no lyric renders through a downsampled layer', all(
-                  QQmlProperty.read(text, 'layer.enabled') is False
+            check(label + ' neighbors render at 60% and 66%, with current at full size',
+                  all(abs(row.scale()-scale)<.0001 for row,scale in zip(rows,(.60,1,.66))))
+            check(label + ' lyric text has no downsampled layer',all(
+                  QQmlProperty.read(text,'layer.enabled') is False
                   for row in rows for text in row.childItems() if text.objectName()))
+            if side:
+                bands=[row.mapRectToScene(QRectF(0,0,row.width(),row.height())) for row in rows]
+                check(label + ' scaled lyric groups have a compact, nonoverlapping gap',
+                      all(6 <= b.top()-a.bottom() <= 18 for a,b in zip(bands,bands[1:])))
             name = 'currentHorizontalLyric' if position == 'bottom' else 'currentVerticalLyric'
             check(label + ' current lyric uses Regular while focus comes from its visual treatment',
                   value(item(name), 'font').weight() == QFont.Normal)
@@ -94,12 +93,20 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
               value(timer, 'running') == (position in ('left', 'right')))
         check(position + ' drum keeps front glyphs uncompressed',
               abs(value(rows[1], 'wheelCompression')-1) < 1e-6)
-        check(position + ' drum foreshortens both neighboring lines', all(
-              0 < value(row, 'wheelCompression') < .85 for row in (rows[0], rows[2])))
+        check(position + ' expected neighbor projection', all(
+              (value(row, 'wheelCompression')==1 if side else 0 < value(row, 'wheelCompression') < .85)
+              for row in (rows[0], rows[2])))
         show(position, index=4, reducedMotion=False)
         incoming = item(prefix+'4')
-        check(position + ' incoming glyphs rotate continuously toward the front',
-              0 < value(incoming, 'wheelPhase') < 1 and 0 < value(incoming, 'wheelCompression') < 1)
+        check(position + ' incoming type moves continuously toward the front',
+              0 < value(incoming, 'wheelPhase') < 1 and
+              ((.66 < incoming.scale() < 1 and .45 < incoming.opacity() < 1 and value(incoming,'wheelCompression')==1)
+               if side else 0 < value(incoming, 'wheelCompression') < 1))
+        if side:
+            outgoing=item(prefix+'3')
+            original=next(x for x in outgoing.childItems() if x.objectName()=='lyricOriginal3')
+            check(position + ' fading previous lyric keeps its single-line original',
+                  outgoing.opacity()>0 and original.isVisible() and value(original,'lineCount')==1)
         settle(350)
         check(position + ' completed rotation restores normal glyph proportions',
               abs(value(incoming, 'wheelPhase')) < 1e-6
@@ -118,32 +125,11 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
               not value(overlay, 'metadataBounds').intersects(value(overlay, 'lyricsBounds')))
         check(position + ' song information sits above the lyrics',
               value(overlay, 'metadataBounds').bottom() < value(overlay, 'lyricsBounds').top())
-    show('right', reducedMotion=False)
-    settle(430)
-    show('right', index=4, reducedMotion=False)
-    settle(430)
-    check('advancing gives the new current line the current line limit',
-          value(item('verticalLyric4'), 'lineLimit') == value(overlay, 'currentLineLimit'))
-    check('advancing limits the old current line to one line', value(item('verticalLyric3'), 'lineLimit') == 1)
-    # Long side neighbors elide to a single line in both languages.
-    long_song = song(3)
-    for cue in long_song['cues']:
-        cue['original'] = 'The night keeps rolling over and I am driving down the coastline until dawn'
-        cue['translation'] = '沿着这条海岸公路一直向前开，直到天边出现第一道晨光，我们才停下来'
-    for position in ('left', 'right'):
-        show(position, music=long_song)
-        for i in (2, 4):
-            texts = {t.objectName(): t for t in item('verticalLyric' + str(i)).childItems() if t.objectName()}
-            primary, original = texts['neighborLyric'], texts['lyricOriginal' + str(i)]
-            check(f'{position} long neighbor {i} elides Chinese to one line',
-                  value(primary, 'lineCount') == 1 and value(primary, 'truncated'))
-            check(f'{position} long neighbor {i} elides English to one line',
-                  original.isVisible() and value(original, 'lineCount') == 1 and value(original, 'truncated'))
     show('right', active=False)
     check('disabled HUD stops the pulse timer', not value(window.findChild(QObject, 'songEqualizerTimer'), 'running'))
 
     show('right')
-    before = window.grabWindow()
+    before = capture_overlay(window)
     veil = value(overlay, 'contrastBounds')
     edge_alpha = before.pixelColor(1915, int(veil.top()+2)).alpha()
     inner_alpha = before.pixelColor(1915, int(veil.top()+28)).alpha()

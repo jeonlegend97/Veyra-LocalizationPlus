@@ -35,6 +35,8 @@ VideoOverlayLayer {
 
 `VideoOverlayLayout.h` 继续按实际视频区域、DPI、黑边、缩放、旋转和控件位置布局。视频增强和补帧结束后叠加 HUD；HDR10 只在 HUD 所在区域做线性光混合。XeSS 使用其已有的 UI 图层。普通内嵌字幕、ASS、PGS 和实时翻译继续沿用各自的显示路径。
 
+设置 → 游戏字幕增强 → HDR 输出字幕亮度可选正常字幕（100 尼特）或 HDR 字幕（203 尼特，默认）。选择保存到用户偏好，只调整 HDR10 / scRGB 预览里的 GameSub 字幕和 HUD；SDR 输出、游戏画面和 Veyra 自带录制路径不受影响。
+
 HUD 已合成进 Veyra 的预览输出，OBS 应捕获 Veyra 窗口或显示器；实际捕获效果仍待 Windows 实测。直接捕获采集卡或使用 Veyra 虚拟摄像机取到的是另一条输出，不包含预览 HUD。手动录制是否加 HUD 仍由已有录制选项控制。
 
 ## 验证与剩余边界

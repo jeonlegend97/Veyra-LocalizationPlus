@@ -948,6 +948,9 @@ VPage {
                     readonly property int dialoguePosition: Number(veyra.preferences.gameSubPosition ?? 0)
                     readonly property bool lyricsEnabled: Number(veyra.preferences.gameSubLyricsEnabled ?? 1) !== 0
                     readonly property bool policeEnabled: Number(veyra.preferences.gameSubPoliceEnabled ?? 1) !== 0
+                    readonly property bool customHudAvailable: veyra.gameSubHudConfig?.version === 1
+                    readonly property bool customHudRequested: Number(veyra.preferences.gameSubCustomHudEnabled ?? 0) === 1
+                    readonly property bool customHudActive: customHudAvailable && customHudRequested
                     VH1 { text: qsTr("游戏字幕增强") }
                     Text {
                         text: qsTr("实时监听游戏音频，为原本缺少字幕的电台播客、音乐歌词、街头路人对话和警用电台补充字幕与战术 HUD。4 类字幕可独立开关并分别调整样式。")
@@ -983,6 +986,35 @@ VPage {
                                           { id: "2", label: qsTr("双语") }]
                                 value: (options[veyra.gameSubDisplayMode] || options[0]).label
                                 onPicked: id => veyra.gameSubDisplayMode = Number(id)
+                            }
+                        }
+                        VRow {
+                            objectName: "gamesub-hdr-brightness-row"
+                            label: qsTr("HDR 输出字幕亮度")
+                            hint: qsTr("仅在 HDR 输出时调整 GameSub 字幕和 HUD 的亮度。")
+                            VSelect {
+                                objectName: "set-gamesub-hdr-brightness"
+                                implicitWidth: 190
+                                options: [{ id: "100", label: qsTr("正常字幕（100 尼特）") },
+                                          { id: "203", label: qsTr("HDR 字幕（203 尼特）") }]
+                                value: options[Number(veyra.preferences.gameSubHdrSubtitleNits) === 100 ? 0 : 1].label
+                                onPicked: id => veyra.setPreference("gameSubHdrSubtitleNits", Number(id))
+                            }
+                        }
+                        VRow {
+                            objectName: "gamesub-hud-layout-row"
+                            label: qsTr("使用自定义 HUD 布局")
+                            hint: secGameSub.customHudAvailable
+                                ? qsTr("开启时使用自定义布局，暂时锁定下方的预设位置与字号。关闭后恢复之前保存的预设。")
+                                : qsTr("当前使用内置预设。请将编辑器导出的 hud-layout.json 放入 GameSub/ui，再重启播放器。")
+                            VSwitch {
+                                objectName: "set-gamesub-custom-hud"
+                                enabled: secGameSub.customHudAvailable || secGameSub.customHudRequested
+                                checked: secGameSub.customHudRequested
+                                onToggled: checked => {
+                                    if (!checked || secGameSub.customHudAvailable)
+                                        veyra.setPreference("gameSubCustomHudEnabled", checked ? 1 : 0)
+                                }
                             }
                         }
                         VRow {
@@ -1069,7 +1101,7 @@ VPage {
                             objectName: "gamesub-size-row"
                             label: qsTr("对白字幕大小")
                             hint: qsTr("调整电台、播客和路人 NPC 对白字幕的字体大小，不影响音乐歌词与警用电台。")
-                            enabled: secGameSub.radioEnabled || secGameSub.npcEnabled
+                            enabled: !secGameSub.customHudActive && (secGameSub.radioEnabled || secGameSub.npcEnabled)
                             opacity: enabled ? 1 : 0.5
                             VSeg {
                                 objectName: "set-gamesub-size"
@@ -1084,7 +1116,7 @@ VPage {
                             hint: secGameSub.belowDialogueAllowed
                                 ? qsTr("选择电台、播客与路人字幕的显示位置，自动避开游戏自带字幕；放在上部也会避让警情面板。")
                                 : qsTr("双语") + "： " + qsTr("官方字幕下方") + " → " + qsTr("官方字幕上方")
-                            enabled: secGameSub.radioEnabled || secGameSub.npcEnabled
+                            enabled: !secGameSub.customHudActive && (secGameSub.radioEnabled || secGameSub.npcEnabled)
                             opacity: enabled ? 1 : 0.5
                             VSeg {
                                 objectName: "set-gamesub-position"
@@ -1106,7 +1138,7 @@ VPage {
                         VRow {
                             objectName: "gamesub-npc-enabled-row"
                             label: qsTr("路人 NPC 字幕")
-                            hint: qsTr("开启后显示街头行人、商店等环境路人的闲聊字幕。字号与位置跟随上方“对白字幕”设置，播放电台或歌曲时会自动让位。")
+                            hint: qsTr("开启后显示街头行人、商店等环境路人的闲聊字幕。播放电台或歌曲时会自动让位。")
                             VSwitch {
                                 objectName: "set-gamesub-npc"
                                 checked: secGameSub.npcEnabled
@@ -1136,7 +1168,7 @@ VPage {
                             objectName: "gamesub-lyrics-size-row"
                             label: qsTr("歌词字号")
                             hint: qsTr("单独调整滚动歌词的文字大小，不影响电台播客、路人或警用电台字幕。")
-                            enabled: secGameSub.lyricsEnabled
+                            enabled: !secGameSub.customHudActive && secGameSub.lyricsEnabled
                             opacity: enabled ? 1 : 0.5
                             VSeg {
                                 objectName: "set-gamesub-lyrics-size"
@@ -1149,7 +1181,7 @@ VPage {
                             objectName: "gamesub-lyrics-position-row"
                             label: qsTr("歌词位置")
                             hint: qsTr("选择歌词停靠在画面哪一侧：“左/右”附带显示歌名与歌手，“上/下”仅显示精简歌词。")
-                            enabled: secGameSub.lyricsEnabled
+                            enabled: !secGameSub.customHudActive && secGameSub.lyricsEnabled
                             opacity: enabled ? 1 : 0.5
                             VSeg {
                                 objectName: "set-gamesub-lyrics-position"
@@ -1188,15 +1220,36 @@ VPage {
                             }
                         }
                         VRow {
-                            objectName: "gamesub-police-position-row"
-                            label: qsTr("警用电台位置")
-                            hint: qsTr("右下角布局将无线电字幕放在情报面板上方。")
-                            VSeg {
-                                objectName: "set-gamesub-police-position"
+                            objectName: "gamesub-police-radio-position-row"
+                            label: qsTr("警用无线电位置")
+                            hint: qsTr("小地图上方往上叠放；通缉状态下方向下叠放。")
+                            enabled: !secGameSub.customHudActive && secGameSub.policeEnabled
+                            opacity: enabled ? 1 : 0.5
+                            VSelect {
+                                objectName: "set-gamesub-police-radio-position"
+                                implicitWidth: 172
                                 options: [{id:"0",label:qsTr("左上角")},
-                                          {id:"1",label:qsTr("右下角")}]
-                                current: String(veyra.preferences.gameSubPolicePosition ?? 0)
-                                onPicked: id => veyra.setPreference("gameSubPolicePosition", Number(id))
+                                          {id:"1",label:qsTr("右下角")},
+                                          {id:"2",label:qsTr("小地图上方")},
+                                          {id:"3",label:qsTr("通缉状态下方")}]
+                                value: (options.find(o => Number(o.id) === Number(
+                                    veyra.preferences.gameSubPoliceRadioPosition ?? veyra.preferences.gameSubPolicePosition ?? 0))
+                                    || options[0]).label
+                                onPicked: id => veyra.setPreference("gameSubPoliceRadioPosition", Number(id))
+                            }
+                        }
+                        VRow {
+                            objectName: "gamesub-police-status-position-row"
+                            label: qsTr("详细情报位置")
+                            hint: qsTr("两者都在右下时，无线电叠在情报卡上方。")
+                            enabled: !secGameSub.customHudActive && secGameSub.policeEnabled
+                                && Number(veyra.preferences.gameSubPoliceDisplayMode ?? 1) === 1
+                            opacity: enabled ? 1 : 0.5
+                            VSeg {
+                                objectName: "set-gamesub-police-status-position"
+                                options: [{id:"0",label:qsTr("左上角")}, {id:"1",label:qsTr("右下角")}]
+                                current: String(veyra.preferences.gameSubPoliceStatusPosition ?? veyra.preferences.gameSubPolicePosition ?? 0)
+                                onPicked: id => veyra.setPreference("gameSubPoliceStatusPosition", Number(id))
                             }
                         }
                     }

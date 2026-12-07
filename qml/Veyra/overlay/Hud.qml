@@ -17,6 +17,7 @@ Item {
         anchors.fill: parent
         videoRect: root.state.layout ? root.state.layout.videoRect : Qt.rect(0,0,width,height)
         layoutData: root.state.layout || null
+        customLayout: root.state.customLayout || null
         pixelRatio: root.state.pixelRatio || root.Screen.devicePixelRatio
         currentTimeSec: Number(root.state.timeSeconds || 0)
         gameSubCaption: root.state.active === false ? null : root.state.caption || null
@@ -35,5 +36,7 @@ Item {
         policeStatus: root.state.active === false ? null : root.state.policeStatus || null
         showPoliceStatus: Number(root.state.policeDisplayMode ?? 1) !== 0
         policePosition: root.state.policePosition || "topLeft"
+        policeStatusPosition: root.state.policeStatusPosition || policePosition
+        policeRadioPosition: root.state.policeRadioPosition || policePosition
     }
 }

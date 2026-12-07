@@ -41,6 +41,7 @@ def wait(ms=60):
 class Bridge(QObject):
     snapshotChanged = Signal()
     preferencesChanged = Signal()
+    hudConfigChanged = Signal()
     subtitlesChanged = Signal()
     compareChanged = Signal()
     captionChanged = Signal()
@@ -77,9 +78,11 @@ class Bridge(QObject):
         self.captionChanged.emit()
     @Property(QUrl, notify=captionChanged)
     def gameSubHudSource(self): return self.hud_source
+    @Property('QVariantMap', notify=hudConfigChanged)
+    def gameSubHudConfig(self): return {}
     @Property(int, constant=True)
     def gameSubDisplayMode(self): return 0
-    @Property('QVariantMap', constant=True)
+    @Property('QVariantMap', notify=preferencesChanged)
     def preferences(self): return dict(gameSubSize=1, gameSubPosition=0)
     @Property(int, constant=True)
     def subtitleBottomInset(self): return 0
@@ -407,7 +410,7 @@ Window { width:960; height:640; visible:true
     check('future HUD slot maps to video origin',hud.parentItem().y()==50 and hud.parentItem().height()==540)
     # Load the production preview state binding with a minimal bridge.
     source=(ROOT/'qml/Veyra/Main.qml').read_text()
-    start=source.index('    readonly property var gameSubHudState:')
+    start=source.index('    readonly property var gameSubHudConfig:')
     end=source.index('    // Where the picture sits',start)
     bridge=Bridge();engine.rootContext().setContextProperty('veyra',bridge)
     harness='''import QtQuick

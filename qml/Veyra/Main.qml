@@ -255,7 +255,10 @@ Window {
         }
     }
 
+    readonly property var gameSubHudConfig: veyra.gameSubHudConfig ?? null
     readonly property var gameSubHudState: ({
+        customLayout: Number(veyra.preferences.gameSubCustomHudEnabled ?? 0) === 1 && root.gameSubHudConfig?.version === 1
+            ? root.gameSubHudConfig : null,
         active: veyra.gameSubEnabled,
         caption: veyra.gameSubCaption,
         music: veyra.gameSubMusic,
@@ -263,6 +266,10 @@ Window {
         policeEnabled: Number(veyra.preferences.gameSubPoliceEnabled ?? 1) !== 0,
         policeDisplayMode: Number(veyra.preferences.gameSubPoliceDisplayMode ?? 1),
         policePosition: Number(veyra.preferences.gameSubPolicePosition ?? 0) === 1 ? "bottomRight" : "topLeft",
+        policeRadioPosition: ["topLeft","bottomRight","aboveMinimap","belowWanted"][Number(
+            veyra.preferences.gameSubPoliceRadioPosition ?? veyra.preferences.gameSubPolicePosition ?? 0)] || "topLeft",
+        policeStatusPosition: Number(veyra.preferences.gameSubPoliceStatusPosition ?? veyra.preferences.gameSubPolicePosition ?? 0) === 1
+            ? "bottomRight" : "topLeft",
         timeSeconds: veyra.gameSubPolice.timeSeconds || 0,
         radioEnabled: Number(veyra.preferences.gameSubRadioEnabled ?? 1) !== 0,
         npcEnabled: Number(veyra.preferences.gameSubNpcEnabled ?? 1) !== 0,
@@ -277,6 +284,8 @@ Window {
     readonly property var gameSubRecordingState: veyra.recordingState?.includeGameSubHud === true ? gameSubHudState : null
     onGameSubRecordingStateChanged: if (gameSubRecordingState) veyra.updateRecordingHud(gameSubRecordingState)
 
+    // The HUD is rendered offscreen and added to the final video frame.
+    // The video HWND's existing regions handle menus, dialogs and covers.
     readonly property real gameSubDpr: Screen.devicePixelRatio
     property var gameSubLayout: ({videoRect:Qt.rect(0,0,0,0),captionRect:Qt.rect(0,0,0,0),fontPx:0})
     function updateGameSubLayout() {
@@ -292,6 +301,7 @@ Window {
             viewportWidth: videoHost.width,
             viewportHeight: videoHost.height,
             pixelRatio: root.gameSubDpr,
+            hdrWhiteNits: Number(veyra.preferences.gameSubHdrSubtitleNits ?? 203),
             bottomInset: veyra.subtitleBottomInset
         }) : ({active:false})
     onGameSubPreviewStateChanged: veyra.updatePreviewHud(gameSubPreviewState)

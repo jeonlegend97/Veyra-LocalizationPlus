@@ -22,6 +22,7 @@ struct PreviewHud {
         std::shared_ptr<const Surface> surface;
         D3D12_RESOURCE_STATES state=D3D12_RESOURCE_STATE_COMMON;
         RECT bounds{};
+        unsigned hdrWhiteNits=203;
         uint64_t revision=0;
     };
     std::atomic_bool enabled{false};

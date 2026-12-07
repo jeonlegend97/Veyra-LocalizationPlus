@@ -178,6 +178,7 @@ struct PreviewHudRenderer::Impl {
         out.state=static_cast<D3D12_RESOURCE_STATES>(native.layout);
         out.surface=surface;
         out.bounds={bounds.left(),bounds.top(),bounds.x()+bounds.width(),bounds.y()+bounds.height()};
+        out.hdrWhiteNits=state.value("hdrWhiteNits").toInt()==100?100u:203u;
         out.revision=++mailbox.revision;
         mailbox.frame.store(target.frame);
         dirty=false;

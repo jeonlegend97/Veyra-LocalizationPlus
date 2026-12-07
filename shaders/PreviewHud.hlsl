@@ -3,7 +3,7 @@
 
 Texture2D<float4> hud : register(t0);
 Texture2D<float4> pqBackground : register(t1);
-cbuffer Constants : register(b0) { uint mode; } // SDR, scRGB, HDR10
+cbuffer Constants : register(b0) { uint mode; uint hdrWhiteNits; } // SDR, scRGB, HDR10
 
 float4 vsMain(uint id : SV_VertexID) : SV_Position {
     float2 uv=float2((id << 1) & 2, id & 2);
@@ -17,10 +17,10 @@ float4 psMain(float4 position : SV_Position) : SV_Target {
     if (mode==0) return over;
 
     // Qt exports premultiplied sRGB. Convert the straight UI color to
-    // linear light before using the diffuse HDR white level (203 nits).
+    // linear light before scaling to the selected HDR reference white.
     const float3 encoded=saturate(over.rgb/over.a);
     const float3 light=select(encoded<=0.04045,encoded/12.92,
-                             pow((encoded+0.055)/1.055,2.4))*(203.0/80.0);
+                             pow((encoded+0.055)/1.055,2.4))*(hdrWhiteNits/80.0);
     if (mode==1) return float4(light*over.a,over.a);
     if (mode==3) return float4(HdrEncodePq(light)*over.a,over.a);
     const float3 background=HdrDecodePq(pqBackground.Load(int3(pixel,0)).rgb);

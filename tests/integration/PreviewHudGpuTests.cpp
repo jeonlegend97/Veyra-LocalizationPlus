@@ -40,7 +40,8 @@ ComPtr<ID3D12Resource> texture(ID3D12Device* d,DXGI_FORMAT format) {
         D3D12_RESOURCE_STATE_RENDER_TARGET,nullptr,IID_PPV_ARGS(&out))),"create video target");
     return out;
 }
-void composite(ID3D12Device* d,ID3D12CommandQueue* queue,DXGI_FORMAT format,const PreviewHud::Frame& hud) {
+void composite(ID3D12Device* d,ID3D12CommandQueue* queue,DXGI_FORMAT format,
+               const PreviewHud::Frame& hud,unsigned whiteNits,bool uiLayer=false) {
     auto target=texture(d,format);
     D3D12_DESCRIPTOR_HEAP_DESC hd{};
     hd.Type=D3D12_DESCRIPTOR_HEAP_TYPE_RTV;hd.NumDescriptors=1;
@@ -56,7 +57,7 @@ void composite(ID3D12Device* d,ID3D12CommandQueue* queue,DXGI_FORMAT format,cons
     list->ClearRenderTargetView(rtv,blue,0,nullptr);
     PreviewHudPass pass;
     require(pass.prepare(d,format,1),"compile HUD pipeline");
-    require(pass.draw(d,list.Get(),target.Get(),rtv,hud,0,false),"compose HUD");
+    require(pass.draw(d,list.Get(),target.Get(),rtv,hud,0,uiLayer),"compose HUD");
     auto desc=target->GetDesc();
     UINT64 size=0;D3D12_PLACED_SUBRESOURCE_FOOTPRINT fp{};
     d->GetCopyableFootprints(&desc,0,1,0,&fp,nullptr,nullptr,&size);
@@ -83,16 +84,36 @@ void composite(ID3D12Device* d,ID3D12CommandQueue* queue,DXGI_FORMAT format,cons
     void* memory=nullptr;
     require(SUCCEEDED(read->Map(0,nullptr,&memory)),"map pixels");
     const auto* bytes=static_cast<const uint8_t*>(memory);
-    const auto* outside=bytes+4*(110)+fp.Footprint.RowPitch*60;
-    const auto* inside=bytes+4*(24)+fp.Footprint.RowPitch*20;
+    const auto pixel=[&](int x,int y) {
+        const unsigned pixelSize=format==DXGI_FORMAT_R16G16B16A16_FLOAT?8u:4u;
+        return bytes+pixelSize*x+fp.Footprint.RowPitch*y;
+    };
+    const auto* outside=pixel(110,60);
+    const auto* inside=pixel(24,20);
+    const auto* white=pixel(38,20);
     if(format==DXGI_FORMAT_R8G8B8A8_UNORM){
         require(outside[0]==0&&outside[1]==0&&outside[2]==64&&outside[3]==255,"clean SDR pixel unchanged");
         require(std::abs(int(inside[0])-128)<=2&&inside[1]==0&&
             std::abs(int(inside[2])-32)<=2&&inside[3]==255,"SDR premultiplied blend");
+        require(white[0]==255&&white[1]==255&&white[2]==255&&white[3]==255,"SDR white ignores HDR setting");
+    }else if(format==DXGI_FORMAT_R16G16B16A16_FLOAT){
+        uint16_t w[4]{},b[4]{};
+        std::memcpy(w,white,sizeof(w));std::memcpy(b,outside,sizeof(b));
+        // FP16 representations of 100/80 and 203/80 scRGB units.
+        const int expected=whiteNits==100?0x3d00:0x4113;
+        require(b[0]==0&&b[1]==0&&b[2]==0x3400&&b[3]==0x3c00,"clean scRGB pixel unchanged");
+        require(std::abs(int(w[0])-expected)<=1&&std::abs(int(w[1])-expected)<=1&&
+                std::abs(int(w[2])-expected)<=1&&w[3]==0x3c00,"selected scRGB white level");
     }else{
-        uint32_t a=0,b=0;std::memcpy(&a,inside,4);std::memcpy(&b,outside,4);
+        uint32_t a=0,b=0,w=0;
+        std::memcpy(&a,inside,4);std::memcpy(&b,outside,4);std::memcpy(&w,white,4);
         require((b&1023u)==0&&((b>>20)&1023u)==256u,"clean HDR10 pixel unchanged");
-        require((a&1023u)>300u&&(a&1023u)<650u&&((a>>30)&3u)==3,"HDR10 linear-light composition");
+        if(!uiLayer)require((a&1023u)>300u&&(a&1023u)<650u&&((a>>30)&3u)==3,"HDR10 linear-light composition");
+        // ST 2084 full-range 10-bit codes for 100 and 203 nits.
+        const int expected=whiteNits==100?520:594;
+        for(const unsigned shift:{0u,10u,20u})
+            require(std::abs(int((w>>shift)&1023u)-expected)<=2,"selected HDR10 white level");
+        require((w>>30)==3,"opaque HDR10 white");
     }
     read->Unmap(0,nullptr);
 }
@@ -122,6 +143,7 @@ Item {
     property var hudState: ({})
     readonly property bool hasContent: hudState.active === true && hudState.show !== false
     Rectangle { x:16; y:12; width:30; height:24; visible:parent.hasContent; color: "#80ff0000" }
+    Rectangle { x:34; y:12; width:12; height:24; visible:parent.hasContent; color: "white" }
 }
 )");
     qml.close();
@@ -131,10 +153,21 @@ Item {
     veyra::ui::PreviewHudRenderer hud(state);
     hud.setState(path,{{"active",true}});
     until([&]{return bool(state.frame.load());},"offscreen texture published");
-    const auto frame=state.frame.load();
-    require(frame->bounds.right<110&&frame->bounds.bottom<60,"composite region stays around the HUD");
-    composite(surface->device.Get(),queue.Get(),DXGI_FORMAT_R8G8B8A8_UNORM,*frame);
-    composite(surface->device.Get(),queue.Get(),DXGI_FORMAT_R10G10B10A2_UNORM,*frame);
+    const auto verifyWhite=[&](const PreviewHud::Frame& frame,unsigned nits) {
+        require(frame.bounds.right<110&&frame.bounds.bottom<60,"composite region stays around the HUD");
+        composite(surface->device.Get(),queue.Get(),DXGI_FORMAT_R8G8B8A8_UNORM,frame,nits);
+        composite(surface->device.Get(),queue.Get(),DXGI_FORMAT_R16G16B16A16_FLOAT,frame,nits);
+        composite(surface->device.Get(),queue.Get(),DXGI_FORMAT_R10G10B10A2_UNORM,frame,nits);
+        composite(surface->device.Get(),queue.Get(),DXGI_FORMAT_R10G10B10A2_UNORM,frame,nits,true);
+    };
+    {
+        const auto frame=state.frame.load();
+        verifyWhite(*frame,203);
+        hud.setState(path,{{"active",true},{"hdrWhiteNits",100}});
+        until([&]{const auto next=state.frame.load();return next&&next->revision>frame->revision;},
+              "republish visible HUD on brightness change");
+        verifyWhite(*state.frame.load(),100);
+    }
     hud.setState(path,{{"active",true},{"show",false}});
     until([&]{return !state.frame.load();},"empty HUD clears submitted overlay");
     hud.setState(path,{{"active",true}});
@@ -157,7 +190,7 @@ Item {
     require(!state.frame.load(),"failed HUD leaves video unmodified");
     require(QFile::copy(qml.fileName(),recoveringHudFile),"restore HUD at the same source URL");
     until([&]{return bool(state.frame.load());},"offscreen HUD recovers without a source, surface or enable change");
-    composite(surface->device.Get(),queue.Get(),DXGI_FORMAT_R8G8B8A8_UNORM,*state.frame.load());
+    composite(surface->device.Get(),queue.Get(),DXGI_FORMAT_R8G8B8A8_UNORM,*state.frame.load(),203);
     std::puts("PASS: transient offscreen failure recovered and submitted visible HUD pixels");
-    std::puts("PASS: preview HUD tiles are rendered without an on-screen window, SDR/HDR pixels match, and empty/disable clears output");
+    std::puts("PASS: preview HUD tiles are rendered without an on-screen window, SDR is unchanged, both HDR white levels match, and empty/disable clears output");
 }

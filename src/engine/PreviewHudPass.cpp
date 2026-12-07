@@ -19,7 +19,7 @@ bool PreviewHudPass::prepare(ID3D12Device* device,DXGI_FORMAT format,unsigned sl
     std::vector<uint8_t> vs,ps;
     if(!pipeline::loadShaderBytes("PreviewHud_vs.dxil",vs)||
        !pipeline::loadShaderBytes("PreviewHud_ps.dxil",ps)||
-       !pass_.create(device,vs,ps,slots*4,format,1,false,2,true)) {
+       !pass_.create(device,vs,ps,slots*4,format,2,false,2,true)) {
         pass_={};failed_=true;
         log::warn("preview-hud","cannot create GameSub GPU composite pass");
         return false;
@@ -78,7 +78,8 @@ bool PreviewHudPass::draw(ID3D12Device* device,ID3D12GraphicsCommandList* list,I
     list->SetDescriptorHeaps(1,heaps);
     list->SetGraphicsRootSignature(pass_.rootSig.Get());
     list->SetPipelineState(pass_.pso.Get());
-    list->SetGraphicsRoot32BitConstant(0,mode,0);
+    const unsigned constants[]{mode,frame.hdrWhiteNits};
+    list->SetGraphicsRoot32BitConstants(0,2,constants,0);
     list->SetGraphicsRootDescriptorTable(1,{pass_.heap->GetGPUDescriptorHandleForHeapStart().ptr+size_t(idx)*pass_.increment});
     const D3D12_VIEWPORT viewport{0,0,float(desc.Width),float(desc.Height),0,1};
     list->RSSetViewports(1,&viewport);list->RSSetScissorRects(1,&bound);

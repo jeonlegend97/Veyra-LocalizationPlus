@@ -264,6 +264,32 @@ def _project_rule(document):
     return result
 
 
+_SUSPECT_DOWN_NATIVE_HASHES = frozenset(('42f6722a', '6ff3ab17'))
+_SUSPECT_DOWN_NATIVE_NAMES = frozenset(('dispatch: one suspect down', 'dispatch: final suspect down'))
+
+
+def _native_suspect_down(document):
+    if document.get('category') != 'dispatch_central':
+        return False
+    known = document.get('confirmed', {})
+    expansions = known.get('grammar_expansions', [])
+    raw_hashes = list(known.get('native_rule_hashes', []))
+    raw_hashes.extend(h for e in expansions if (h := e.get('native_rule_hash')))
+    names = {name for g in expansions if (name := g.get('native_rule_name'))}
+    annotation = document.get('ui_annotation', {})
+    if document.get('metadata_status') not in VERIFIED:
+        if annotation.get('association_basis') != 'exact_resource_text_native_grammar_match' or not annotation_is_accepted(document):
+            return False
+        refs = [str(ref).split(':') for ref in annotation.get('review_refs', [])]
+        if not refs or any(len(ref) != 4 or ref[0] != 'native' for ref in refs):
+            return False
+        raw_hashes.extend(ref[2] for ref in refs)
+    hashes = {str(h).lower().removeprefix('0x') for h in raw_hashes}
+    # A document can have multiple native associations. Require agreement
+    # rather than treating one possible association as a terminal report.
+    return bool(hashes or names) and hashes <= _SUSPECT_DOWN_NATIVE_HASHES and names <= _SUSPECT_DOWN_NATIVE_NAMES
+
+
 class PoliceCatalog:
     def __init__(self, path):
         self.db = sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True)
@@ -271,6 +297,10 @@ class PoliceCatalog:
             self.db.close()
             raise ValueError('Police metadata requires database schema 3')
         self.translations = {}
+        self.suspect_down_audio = frozenset()
+        if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pursuit_reset_audio'").fetchone():
+            self.suspect_down_audio = frozenset(asset_id for asset_id, in self.db.execute(
+                "SELECT asset_id FROM pursuit_reset_audio WHERE event='suspect_down'"))
         if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='official_parameter_translations'").fetchone():
             for slot, en, zh, originals, evidence, method in self.db.execute(
                     'SELECT slot_name,value_en,value_zh,original_zh_variants_json,evidence_json,method FROM official_parameter_translations'):
@@ -301,6 +331,10 @@ class PoliceCatalog:
         common = {k: v for k, v in projections[0].items() if all(p.get(k) == v for p in projections[1:])}
         if semantic_verified:
             common = {"_ui_effects": common_effects([p.get("_ui_effects", []) for p in projections])}
+        suspect_down = verified and all(aid in self.suspect_down_audio or _native_suspect_down(doc)
+                                       for aid,doc in zip(asset_ids,documents))
+        if suspect_down:
+            common = {}
         first = documents[0]
         c = first.get('confirmed', {})
         a = first.get('semantic_annotation', {})
@@ -324,7 +358,8 @@ class PoliceCatalog:
                     meaning_zh=next(iter(meanings)) if len(meanings) == 1 else '',
                     normalized_effects=deepcopy(common.get('_ui_effects', [])),
                     semantic_review_refs=[d.get('ui_annotation', {}).get('review_refs', []) for d in documents],
-                    updates=common if verified else {}, alias_metadata_agrees=all(p == projections[0] for p in projections))
+                    updates=common if verified else {}, alias_metadata_agrees=all(p == projections[0] for p in projections),
+                    **({'pursuit_reset':'suspect_down'} if suspect_down else {}))
 
     def _translate(self, document):
         substitutions = {}
@@ -369,9 +404,10 @@ class PoliceCatalog:
 
 
 class PoliceState:
-    def __init__(self):
+    def __init__(self, *, after=-1):
         self.status = {}
         self.tokens = {}
+        self._pursuit_boundary = after
         # Recognition lanes can finish in different polls. Retain a bounded
         # recent window so a late independent fact is reduced in event order,
         # while newer changes and explicit clears still take precedence.
@@ -380,6 +416,15 @@ class PoliceState:
         self._checkpoint = {}
         self._cutoff = -1
         self._serial = 0
+
+    def end_pursuit(self, stamp):
+        if not isfinite(stamp) or stamp <= self._pursuit_boundary:
+            return False
+        later = [report for _,_,_,report in self._history if report.get('startedAt', report['updatedAt']) > stamp]
+        self.__init__(after=stamp)
+        for report in later:
+            self.apply(report)
+        return True
 
     def apply(self, report):
         if not report or not report.get('confirmed'):
@@ -390,6 +435,12 @@ class PoliceState:
         stamp = report['updatedAt']
         if key in self._seen or stamp <= self._cutoff or not isfinite(stamp):
             return
+        # Recognition can finish after a WASTED cue for a radio call that
+        # started before it. The audio onset identifies the old pursuit.
+        if self._pursuit_boundary >= 0 and report.get('startedAt', stamp) <= self._pursuit_boundary:
+            return
+        if report.get('pursuit_reset') == 'suspect_down' and self.end_pursuit(stamp):
+            return 'suspect_down'
         self.tokens[channel] = token
         self._seen.add(key)
         self._serial += 1

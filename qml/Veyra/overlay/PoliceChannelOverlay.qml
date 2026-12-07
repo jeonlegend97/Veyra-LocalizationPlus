@@ -69,8 +69,10 @@ Item {
     onStatusChanged: {
         updateDeploymentHolds()
         syncCaptionClock()
-        refreshStatusPresentation()
-        Qt.callLater(synchronizeSupport)
+        if (status && Object.keys(status).length) {
+            refreshStatusPresentation()
+            Qt.callLater(synchronizeSupport)
+        } else synchronizeSupport()
     }
     onCaptionChanged: { updateDeploymentHolds(); syncCaptionClock() }
     onCaptionsChanged: updateDeploymentHolds()
@@ -195,15 +197,25 @@ Item {
     }
     function refreshStatusPresentation() {
         if (!presentationReady) return
+        if (!status || !Object.keys(status).length) {
+            // An explicit state reset retires both panels immediately. A
+            // nonempty snapshot that idles out still uses the normal exit.
+            if (displayedStatus === null && !statusPresence.active && !statusPresence.shown
+                && !majorPresence.active && !majorPresence.shown) return
+            statusPresence.active = false
+            majorPresence.active = false
+            if (statusPresence.shown) statusPresence.dismiss()
+            if (majorPresence.shown) majorPresence.dismiss()
+            displayedStatus = null; retainedDeploymentItems = []
+            factRevisions = ({}); textColors = ({})
+            return
+        }
         // Input handlers may run before dependent bindings have refreshed.
         const incoming = inputStatusVisible(status), event = showStatus ? supportNotice : null
         if (incoming) {
             retainedStatusTime = currentTimeSec
             retainedDeploymentItems = settledDeployments.filter(item => availableDeploymentItems.some(current => current.unit === item.unit))
             displayedStatus = status
-        }
-        else if (!status && !statusPresence.shown && displayedStatus !== null) {
-            displayedStatus = null; factRevisions = ({}); textColors = ({})
         }
         statusPresence.active = incoming
         if (event) majorPresence.content = event
@@ -1006,7 +1018,10 @@ Item {
                                         ? reportedFact(displayedStatus.mobility) : null
     function mobilityText(fact) {
         return fact ? String(fact.description || fact.model || fact.vehicleClass
-            || (fact.mode === "foot" ? "徒步" : "未知车辆")) : "未知车辆"
+            || (isAirborne(fact) ? "空中移动" : fact.mode === "foot" ? "徒步" : "未知车辆")) : "未知车辆"
+    }
+    function isAirborne(fact) {
+        return !!fact && (fact.mode === "airborne" || fact.reportedMode === "airborne")
     }
     readonly property string mobilityLabel: mobilityText(mobilityObj)
     readonly property var appearanceItems: {
@@ -1213,7 +1228,7 @@ Item {
     }
     function synchronizeSupport() {
         if (!presentationReady) return
-        if (!showStatus || !status) {
+        if (!showStatus || !status || !Object.keys(status).length) {
             supportHold.stop(); supportTransition.stop(); supportTransitionActive = false
             supportNotice = null; supportQueue = []; supportSeen = ({}); settledDeployments = []
             refreshStatusPresentation(); return
@@ -1853,7 +1868,8 @@ Item {
                                         HudText {
                                             objectName: "policeMobilityLabel"
                                             Layout.alignment: Qt.AlignVCenter
-                                            text: (mobilityBlock.presented && mobilityBlock.presented.mode === "foot") ? "移动" : "载具"
+                                            text: (mobilityBlock.presented && (mobilityBlock.presented.mode === "foot"
+                                                || root.isAirborne(mobilityBlock.presented))) ? "移动" : "载具"
                                             horizontalAlignment: Text.AlignHCenter
                                             color: root.cInkMuted
                                             font.pixelSize: root.pxMeta
@@ -1862,7 +1878,7 @@ Item {
                                             Layout.maximumWidth: root.labelColumnWidth
                                         }
 
-                                        // Mode micro-glyph (car / foot / boat)
+                                        // Mode micro-glyph (car / foot / boat / aircraft)
                                         HudCanvas {
                                             objectName: "policeMobilityGlyph"
                                             Layout.preferredWidth: root.glyphColumnWidth
@@ -1870,7 +1886,8 @@ Item {
                                             Layout.maximumWidth: root.glyphColumnWidth
                                             Layout.preferredHeight: 14
                                             Layout.alignment: Qt.AlignVCenter
-                                            property string modeKey: mobilityBlock.presented ? (mobilityBlock.presented.mode || "car") : "car"
+                                            property string modeKey: root.isAirborne(mobilityBlock.presented) ? "aircraft"
+                                                : mobilityBlock.presented ? (mobilityBlock.presented.mode || "car") : "car"
                                             onModeKeyChanged: requestPaint()
                                             onPaint: ctx => {
                                                 ctx.strokeStyle = root.cInkSecondary
@@ -1886,6 +1903,15 @@ Item {
                                                 } else if (modeKey === "boat") {
                                                     ctx.beginPath(); ctx.moveTo(2, 9.5); ctx.lineTo(12, 9.5); ctx.lineTo(10.4, 12); ctx.lineTo(3.6, 12); ctx.closePath(); ctx.stroke()
                                                     ctx.beginPath(); ctx.moveTo(5, 9.5); ctx.lineTo(6.5, 5.5); ctx.lineTo(9.5, 9.5); ctx.stroke()
+                                                } else if (modeKey === "aircraft") {
+                                                    ctx.beginPath()
+                                                    ctx.moveTo(7, 1.3)
+                                                    ctx.lineTo(8.1, 5.1); ctx.lineTo(12.3, 8.5)
+                                                    ctx.lineTo(8.1, 7.5); ctx.lineTo(7.9, 10.4); ctx.lineTo(9.2, 12)
+                                                    ctx.lineTo(7, 11.4); ctx.lineTo(4.8, 12)
+                                                    ctx.lineTo(6.1, 10.4); ctx.lineTo(5.9, 7.5)
+                                                    ctx.lineTo(1.7, 8.5); ctx.lineTo(5.9, 5.1)
+                                                    ctx.closePath(); ctx.stroke()
                                                 } else {
                                                     // Crisp sedan silhouette
                                                     ctx.beginPath()

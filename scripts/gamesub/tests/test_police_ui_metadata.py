@@ -201,6 +201,12 @@ class ReviewedStateTests(unittest.TestCase):
         self.assertEqual(self.state.status['mobility']['mode'],'swimming')
         result = self.apply(effect("mobility", {"mode":"airborne"}, operation="replace"))
         self.assertEqual(result["mobility"]["description"], "空中移动")
+        self.assertEqual((result["mobility"]["mode"], result["mobility"]["reportedMode"]), ("foot", "airborne"))
+        self.assertEqual(self.state.status["mobility"]["mode"], "airborne")
+        result = self.apply(effect("mobility", {"mode":"aircraft", "model":"直升机"}, operation="replace"))
+        self.assertEqual(result["mobility"]["mode"], "aircraft")
+        self.assertNotIn("reportedMode", result["mobility"])
+        self.assertIn("直升机", result["mobility"]["description"])
 
     def test_appearance_attributes_merge_and_clear_locally_for_explicit_person(self):
         self.apply(effect("appearance", {"subjectId":"suspect_a","description":"健壮"}),

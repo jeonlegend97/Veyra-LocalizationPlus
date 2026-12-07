@@ -18,12 +18,17 @@ Item {
     property int musicSize: 1
     property real pixelRatio: Screen.devicePixelRatio
     property int gameSubDisplayMode: 0
+    property int policeLanguageMode: gameSubDisplayMode
+    property int radioDisplayMode: gameSubDisplayMode
+    property int npcDisplayMode: gameSubDisplayMode
+    property int musicDisplayMode: gameSubDisplayMode
+    readonly property int dialogueLanguageMode: entertainmentCaption?.source === "npc" ? npcDisplayMode : radioDisplayMode
     property int gameSubSize: 1
     property string gameSubPosition: "belowOfficial"
     // An already saved lower preset stays saved so a later return to single
     // language can restore it. Never draw bilingual dialogue in that band.
     readonly property bool dialogueMovesAbove: gameSubPosition === "belowOfficial"
-        && gameSubDisplayMode === 2 && (radioEnabled || npcEnabled)
+        && dialogueLanguageMode === 2 && (radioEnabled || npcEnabled)
     readonly property string dialoguePosition: dialogueMovesAbove ? "aboveOfficial" : gameSubPosition
     property var layoutData: null
     property var customLayout: null
@@ -104,13 +109,12 @@ Item {
     }
     readonly property var policeChannels: !policeEnabled ? [] : channelCaptions.filter(c => c.visible !== false && c.source === "police")
     function policeInput(c) {
-        const primary = gameSubDisplayMode === 1 ? String(c.original || "")
-            : String(c.translation || "").trim() ? String(c.translation) : String(c.original || "")
+        const original = String(c.original || ""), translation = String(c.translation || "")
+        const primary = policeLanguageMode === 1 ? original : translation.trim() ? translation : original
         return {visible:primary.trim().length>0,provisional:c.provisional === true,text:primary,
             identity:c.presentationId || c.audioId || "",audioId:c.audioId || "",speakerRole:c.speakerRole || "",
-            sourceText:c.original || "",updatedAt:c.updatedAt,
-            showEnglish:gameSubDisplayMode === 2 && !!String(c.original || "").trim()
-                && !!String(c.translation || "").trim() && c.original !== c.translation}
+            sourceText:original,updatedAt:c.updatedAt,
+            showEnglish:policeLanguageMode === 2 && !!original.trim() && !!translation.trim() && original !== translation}
     }
     readonly property var policeInputs: !policeEnabled ? [] : policeCaptions !== null ? policeCaptions
         : policeCaption !== null ? [policeCaption] : policeChannels.map(c => policeInput(c))
@@ -132,7 +136,7 @@ Item {
         videoRect: root.videoRect
         caption: root.entertainmentCaption
         placement: (caption?.source === "npc" ? root.placements.npc : root.placements.dialogue) || null
-        displayMode: root.gameSubDisplayMode
+        displayMode: root.dialogueLanguageMode
         sizePreset: root.gameSubSize
         position: root.dialoguePosition
         bottomInset: root.bottomInset
@@ -150,7 +154,7 @@ Item {
         music: root.musicEnabled ? root.gameSubMusic : null
         placement: root.placements.lyrics || null
         position: placement ? placement.position : root.musicPosition
-        displayMode: root.gameSubDisplayMode
+        displayMode: root.musicDisplayMode
         sizePreset: placement ? 1 : root.musicSize
         bottomInset: root.bottomInset
         topObstacle: police.statusBounds

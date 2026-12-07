@@ -211,6 +211,19 @@ Window { width: 960; height: 540; visible: true; color: "transparent"
     hud.setProperty("hudState", state)
     QTest.qWait(110)
     eq(rect(band).y(), 88, "invalid config preserves preset")
+    state.update(displayMode=2, radioDisplayMode=0, npcDisplayMode=1, musicDisplayMode=0,
+                 policeLanguageMode=1, caption=dict(npc, channels=[npc, *radio_channels]), music=None)
+    hud.setProperty("hudState", state)
+    QTest.qWait(110)
+    caption_layer = band.parentItem()
+    assert caption_layer.property("displayMode") == 1 and caption_layer.property("primary") == npc["original"]
+    assert lyrics_overlay.property("displayMode") == 0
+    assert display.property("policeLanguageMode") == 1
+    state["caption"] = dict(speech, channels=[speech, *radio_channels])
+    state["music"] = music
+    hud.setProperty("hudState", state)
+    QTest.qWait(110)
+    assert caption_layer.property("displayMode") == 0 and caption_layer.property("primary") == speech["translation"]
     assert not hud.isEnabled()
     assert not warnings, warnings
     print(f"HUD projected 5 modules across {len(SAMPLES)} viewport states at DPR {pxratio:g}")

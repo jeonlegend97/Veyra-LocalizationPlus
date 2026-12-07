@@ -13,6 +13,24 @@ import QtQuick.Layouts
 
 VPage {
     id: root
+    component GameSubLanguageRow: VRow {
+        id: languageRow
+        required property string preferenceKey
+        required property string controlName
+        label: qsTr("字幕语言")
+        opacity: enabled ? 1 : 0.5
+        VSelect {
+            objectName: languageRow.controlName
+            options: [{ id: "-1", label: qsTr("跟随默认") },
+                      { id: "0", label: qsTr("中文优先") },
+                      { id: "1", label: qsTr("仅原文") },
+                      { id: "2", label: qsTr("双语") }]
+            value: (options.find(o => Number(o.id) === Number(veyra.preferences[languageRow.preferenceKey] ?? -1))
+                    || options[0]).label
+            onPicked: id => veyra.setPreference(languageRow.preferenceKey, Number(id))
+        }
+    }
+
     signal requestPage(string page)
     property Item fullscreenBackground
     property var fullscreenDisplays: []
@@ -736,7 +754,7 @@ VPage {
                             hint: qsTr("将增强字幕、歌词和 HUD 写入手动录制的 MP4，下次录制时生效")
                             VSwitch {
                                 objectName: "set-rec-gamesub-hud"
-                                checked: veyra.preferences.recordGameSubHud === true
+                                checked: veyra.preferences.recordGameSubHud !== false
                                 onToggled: v => veyra.setPreference("recordGameSubHud", v)
                             }
                         }
@@ -822,6 +840,16 @@ VPage {
                                 options: [{id: "0", label: qsTr("自动")}, {id: "30", label: "30"}, {id: "60", label: "60"}, {id: "120", label: "120"}]
                                 current: String(veyra.virtualCameraFps)
                                 onPicked: id => veyra.setPreference("virtualCameraFps", Number(id))
+                            }
+                        }
+                        VRow {
+                            objectName: "set-virtual-camera-subtitles"
+                            label: qsTr("虚拟摄像头包含字幕与游戏 HUD")
+                            hint: qsTr("开启后，将普通字幕、实时翻译与电台/警用游戏 HUD 直接合成进虚拟摄像头画面，便于推流或共享。")
+                            VSwitch {
+                                objectName: "set-virtual-camera-subtitles-switch"
+                                checked: veyra.preferences.virtualCameraSubtitles !== false
+                                onToggled: v => veyra.setPreference("virtualCameraSubtitles", v)
                             }
                         }
                         VRow {
@@ -1097,6 +1125,13 @@ VPage {
                                 onToggled: checked => veyra.setPreference("gameSubRadioEnabled", checked ? 1 : 0)
                             }
                         }
+                        GameSubLanguageRow {
+                            objectName: "gamesub-radio-language-row"
+                            controlName: "set-gamesub-radio-language"
+                            preferenceKey: "gameSubRadioDisplayMode"
+                            hint: qsTr("单独设置电台主持人、广告和播客的字幕语言。")
+                            enabled: secGameSub.radioEnabled
+                        }
                         VRow {
                             objectName: "gamesub-size-row"
                             label: qsTr("对白字幕大小")
@@ -1145,6 +1180,13 @@ VPage {
                                 onToggled: checked => veyra.setPreference("gameSubNpcEnabled", checked ? 1 : 0)
                             }
                         }
+                        GameSubLanguageRow {
+                            objectName: "gamesub-npc-language-row"
+                            controlName: "set-gamesub-npc-language"
+                            preferenceKey: "gameSubNpcDisplayMode"
+                            hint: qsTr("单独设置路人字幕语言。")
+                            enabled: secGameSub.npcEnabled
+                        }
                         NpcSubtitleModeRow {
                             bridge: veyra
                             enabled: secGameSub.npcEnabled
@@ -1163,6 +1205,13 @@ VPage {
                                 checked: secGameSub.lyricsEnabled
                                 onToggled: checked => veyra.setPreference("gameSubLyricsEnabled", checked ? 1 : 0)
                             }
+                        }
+                        GameSubLanguageRow {
+                            objectName: "gamesub-lyrics-language-row"
+                            controlName: "set-gamesub-lyrics-language"
+                            preferenceKey: "gameSubLyricsDisplayMode"
+                            hint: qsTr("单独设置音乐歌词的语言。")
+                            enabled: secGameSub.lyricsEnabled
                         }
                         VRow {
                             objectName: "gamesub-lyrics-size-row"
@@ -1204,6 +1253,14 @@ VPage {
                                 checked: secGameSub.policeEnabled
                                 onToggled: checked => veyra.setPreference("gameSubPoliceEnabled", checked ? 1 : 0)
                             }
+                        }
+                        GameSubLanguageRow {
+                            objectName: "gamesub-police-language-row"
+                            controlName: "set-gamesub-police-language"
+                            preferenceKey: "gameSubPoliceLanguageMode"
+                            label: qsTr("播报字幕语言")
+                            hint: qsTr("只调整无线电逐句播报的语言。警情面板和说话人标签仍用中文。")
+                            enabled: secGameSub.policeEnabled
                         }
                         VRow {
                             objectName: "gamesub-police-display-row"
@@ -1354,11 +1411,11 @@ VPage {
                     VGroup {
                         VRow {
                             label: qsTr("GPU 优先级")
-                            hint: veyra.gpuPriorityStatus + qsTr("。推荐「自动」：窗口用「高」，不抢 OBS、浏览器等程序；全屏用「实时」，最跟手（持续高负载或系统合成时平稳退回「高」）。手动选择「实时」将始终保持实时，不再自动降档。")
+                            hint: veyra.gpuPriorityStatus + qsTr("。默认使用「实时」。自动模式在窗口使用「高」，全屏确认直出后可切到「实时」。")
                             VSeg {
                                 objectName: "set-gpu-priority"
                                 options: [{ id: "auto", label: qsTr("自动") }, { id: "normal", label: qsTr("普通") }, { id: "high", label: qsTr("高") }, { id: "realtime", label: qsTr("实时") }]
-                                current: veyra.preferences.gpuPriority || "auto"
+                                current: veyra.gpuPriorityMode
                                 onPicked: id => veyra.setPreference("gpuPriority", id)
                             }
                         }
@@ -1802,6 +1859,15 @@ VPage {
                         font.family: Theme.fontUi
                         font.pixelSize: Theme.fsBody
                     }
+                    Text {
+                        objectName: "keys-stream-hint"
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: qsTr("键鼠交给 PS5 / Xbox 串流时，预设、补帧、超分、NR 和画面对比快捷键只有绑定到 F7–F10 才生效；交给 PC 串流时不生效。需要时请先释放键鼠。")
+                        color: Theme.t2
+                        font.family: Theme.fontUi
+                        font.pixelSize: Theme.fsBody
+                    }
                     VGroup {
                         Repeater {
                             model: [
@@ -1817,6 +1883,13 @@ VPage {
                                 { id: "lock", a: qsTr("锁定全屏控制条") },
                                 { id: "hold", a: qsTr("按住查看原画") },
                                 { id: "rotateVideo", a: qsTr("画面顺时针旋转 90°") },
+                                { id: "presetNext", a: qsTr("下一个预设") },
+                                { id: "presetPrev", a: qsTr("上一个预设") },
+                                { id: "fgMultiplierCycle", a: qsTr("切换补帧倍率") },
+                                { id: "fgToggle", a: qsTr("补帧开关") },
+                                { id: "srToggle", a: qsTr("超分开关") },
+                                { id: "nrToggle", a: qsTr("NR 开关") },
+                                { id: "compareToggle", a: qsTr("画面对比开关") },
                                 { id: "screenshot", a: qsTr("截图") },
                                 { id: "record", a: qsTr("开始 / 停止录制") },
                                 { id: "replay", a: qsTr("保存即时回放"), note: qsTr("需先在「设置 → 录制与摄像机」开启即时回放") },

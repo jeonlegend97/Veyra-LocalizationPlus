@@ -1,4 +1,5 @@
 import json
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -24,7 +25,7 @@ class PoliceResetTests(unittest.TestCase):
         self.rng = np.random.default_rng(47)
         self.pcm = self.rng.normal(0, .12, RATE).astype('<f4')
         self.arrest = self.rng.normal(0, .12, RATE).astype('<f4')
-        with sqlite3.connect(self.bank) as db:
+        with closing(sqlite3.connect(self.bank)) as db, db:
             db.executescript('PRAGMA user_version=1; CREATE TABLE police_reset_template(id TEXT PRIMARY KEY, event TEXT, rate INT, pcm BLOB);')
             db.executemany('INSERT INTO police_reset_template VALUES(?,?,?,?)', (
                 ('test-wasted', 'wasted', RATE, self.pcm.tobytes()),
@@ -103,7 +104,7 @@ class PoliceResetTests(unittest.TestCase):
             ('command', 'Take him down!', None), ('location', 'Suspect down there.', None),
             ('flat', 'Suspect is down a tire.', None),
         )
-        with sqlite3.connect(dbfile) as db:
+        with closing(sqlite3.connect(dbfile)) as db, db:
             db.executescript('PRAGMA user_version=3; CREATE TABLE audio_metadata(asset_id TEXT PRIMARY KEY, metadata_json TEXT);'
                              'CREATE TABLE pursuit_reset_audio(asset_id TEXT PRIMARY KEY,event TEXT);')
             for asset,text,native in rows:

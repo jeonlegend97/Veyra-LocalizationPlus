@@ -53,18 +53,22 @@ class Bridge(QObject):
         self.calls = 0
         self.include_hud = False
         self.recorded_states = []
+        self.preview_states = []
+        self.source_present = True
     @Property('QVariantMap', notify=captionChanged)
     def gameSubCaption(self): return self.caption
     @Property('QVariantMap', notify=recordingChanged)
     def recordingState(self): return dict(includeGameSubHud=self.include_hud)
     @Slot('QVariantMap')
     def updateRecordingHud(self, state): self.recorded_states.append(state)
+    @Slot('QVariantMap')
+    def updatePreviewHud(self, state): self.preview_states.append(state)
     @Property('QVariantMap', notify=captionChanged)
     def gameSubMusic(self): return {}
     @Property('QVariantMap', notify=captionChanged)
     def gameSubPolice(self): return dict(status={}, timeSeconds=0.)
     @Property(bool, notify=snapshotChanged)
-    def hasSource(self): return True
+    def hasSource(self): return self.source_present
     @Property(bool, notify=captionChanged)
     def gameSubEnabled(self): return self.enabled
     @gameSubEnabled.setter
@@ -401,7 +405,7 @@ Window { width:960; height:640; visible:true
     hudWin=engine.rootObjects()[-1];wait()
     hud=hudWin.findChild(QQuickItem,'extraHud')
     check('future HUD slot maps to video origin',hud.parentItem().y()==50 and hud.parentItem().height()==540)
-    # Load the exact production Window block with a minimal bridge, not a copy.
+    # Load the production preview state binding with a minimal bridge.
     source=(ROOT/'qml/Veyra/Main.qml').read_text()
     start=source.index('    readonly property var gameSubHudState:')
     end=source.index('    // Where the picture sits',start)
@@ -420,7 +424,8 @@ Window {
     engine.loadData(harness.encode(),QUrl.fromLocalFile(str(ROOT/'qml/Veyra/NativeSurfaceTest.qml')))
     check('production window QML loads',len(engine.rootObjects())==3)
     owner=engine.rootObjects()[-1]
-    surface=owner.findChild(QQuickWindow,'videoOverlayWindow');wait()
+    wait()
+    check('preview creates no overlay window',not owner.findChildren(QQuickWindow))
     check('preview does not send HUD pixels to an ordinary recording',not bridge.recorded_states)
     bridge.include_hud=True;bridge.recordingChanged.emit();wait()
     captured=bridge.recorded_states[-1] if bridge.recorded_states else {}
@@ -435,30 +440,21 @@ Window {
     bridge.captionChanged.emit();wait()
     check('stopping the recording disconnects HUD updates',len(bridge.recorded_states)==sent)
 
-    check('owned surface',surface.transientParent()==owner)
-    check('transparent surface',surface.color().alpha()==0)
-    check('pointer and focus pass through',bool(surface.flags() & Qt.WindowTransparentForInput) and bool(surface.flags() & Qt.WindowDoesNotAcceptFocus))
-    check('surface follows viewport',surface.x()==120 and surface.y()==90 and surface.width()==920 and surface.height()==540)
-    check('source content shows surface',surface.isVisible())
-    owner.setX(180);wait()
-    check('surface follows owner move',surface.x()==200)
+    check('preview includes video geometry',bool(bridge.preview_states[-1].get('layout')))
+    check('preview carries the current caption',bridge.preview_states[-1]['caption']==bridge.caption)
     owner.setProperty('shownPage','set');wait()
-    check('page switch hides surface',not surface.isVisible())
+    check('page switch clears preview',bridge.preview_states[-1]=={'active':False})
     owner.setProperty('shownPage','min');wait()
-    surface.setProperty('overlayHasClip',False);wait()
-    check('full dialog mask hides surface',not surface.isVisible())
-    surface.setProperty('overlayHasClip',True);wait()
+    check('return to video restores preview',bridge.preview_states[-1]['active'])
     owner.setProperty('onboardingActive',True);wait()
-    check('onboarding hides surface',not surface.isVisible())
+    check('onboarding clears preview',bridge.preview_states[-1]=={'active':False})
     owner.setProperty('onboardingActive',False);wait()
-    bridge.caption=dict(visible=False,original='',translation='',source='radio');bridge.captionChanged.emit();wait()
-    check('empty channel hides owned window',not surface.isVisible())
-    previous=bridge.calls;bridge.compareChanged.emit();wait()
-    check('view change updates layout',bridge.calls>previous)
-    bridge.hud_source=QUrl();bridge.captionChanged.emit();wait()
-    check('missing display package turns enhancement off through production handler',not bridge.enabled)
-    check('missing display package leaves player open and overlay hidden',owner.isVisible() and not surface.isVisible())
-    check('missing display package shows its reason',bool(value(owner,'loadNotice')))
+    bridge.caption={};bridge.captionChanged.emit();wait()
+    check('empty caption clears preview payload',not bridge.preview_states[-1]['caption'])
+    before=bridge.calls;bridge.compareChanged.emit();wait()
+    check('view change updates layout',bridge.calls>before)
+    bridge.source_present=False;bridge.snapshotChanged.emit();wait()
+    check('closed source clears preview',bridge.preview_states[-1]=={'active':False})
     check('no QML warnings',not warnings)
     result=dict(qt=qVersion(),checks=checks,passed=len(checks),frames=frames,qmlWarnings=warnings,
                 nativeWindowsD3DTested=False)

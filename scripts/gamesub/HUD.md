@@ -1,6 +1,6 @@
 # GameSub 字幕与增强 HUD 显示包
 
-本包由 Qt Quick/QML 绘制电台、播客、NPC、警频字幕和被动 HUD，安装位置为 `GameSub/ui/`。播放器只保留透明窗口、画面几何和 `VideoHudHost.qml` 加载入口，显示包使用播放器已有的 Qt 运行库。打包时可选附带 `GameSub/app/gamesub/` 后端源码，供已有兼容运行时的用户一起更新。
+本包由 Qt Quick/QML 绘制电台、播客、NPC、警频字幕和被动 HUD，安装位置为 `GameSub/ui/`。播放器负责提供画面几何、加载 QML 并在预览视频上合成 HUD，显示包使用播放器已有的 Qt 运行库。打包时可选附带 `GameSub/app/gamesub/` 后端源码，供已有兼容运行时的用户一起更新。
 
 需要包含 HUD 加载入口的 Veyra。逐句歌曲歌词还需要宿主提供 `gameSubMusic` 快照桥；此前只有普通字幕桥的 EXE 需要随宿主更新。此包不包含识别运行时、指纹或字幕数据库。
 

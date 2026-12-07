@@ -2,7 +2,7 @@
 
 2026-12-04，本机源码接入。这里记录的是可审阅的实现与本机验证，不代表已安装的 Windows 发行包。
 
-当前源码已将具体字幕/HUD 从 Main.qml 的直接引用改为可选显示包。`VideoHudHost.qml` 只保留加载和接口核验，实际入口为便携根目录 `GameSub/ui/Hud.qml`。电台、播客、NPC 与警频继续使用这里的 Qt Quick 组件。独立更新方式、HUD 接口 1 和音频接口 1 见 [显示包说明](../scripts/gamesub/HUD.md)。下文的组件示例用于源码开发和预览，生产宿主通过 `hudState` 值快照接入。
+当前源码已将具体字幕/HUD 从 Main.qml 的直接引用改为可选显示包。宿主负责加载和接口核验，实际入口为便携根目录 `GameSub/ui/Hud.qml`。电台、播客、NPC 与警频继续使用这里的 Qt Quick 组件。独立更新方式、HUD 接口 1 和音频接口 1 见 [显示包说明](../scripts/gamesub/HUD.md)。下文的组件示例用于源码开发和预览，生产宿主通过 `hudState` 值快照接入。
 
 在「设置 → 录制」打开「录制时包含 GameSub HUD」，下次手动录制会在 MP4 的视频画面中叠加已启用的 GameSub 字幕、歌词和警频显示。默认关闭，不影响预览；即时回放仍保持原样。录制复用同一份 `Hud.qml`，按实际录制帧尺寸布局，不受预览窗口尺寸、菜单和控制条影响。此功能随宿主更新，HUD 接口仍为 1。
 
@@ -29,15 +29,13 @@ VideoOverlayLayer {
 
 模式编号保持 0=译文优先、1=原文、2=双语。译文缺失回退原文；原文模式缺原文时隐藏。相同中英文不重复。娱乐字幕在底部小窗先收起英文辅助行，再减少主字幕行数；若视频保留区域连最小可读主行都容纳不了则隐藏，不覆盖游戏原生对白。文字先转义，只给本地来源前缀/暂定颜色添加受控 StyledText 标记。StyledText 支持实际的行数限制与省略，不依赖 RichText 被忽略的 maximumLineCount。
 
-## 原生视频与透明窗口
+## 预览视频与 HUD
 
-Veyra 视频位于独立 D3D12 子 HWND，普通主窗口 QML 文字会被其遮住。`Main.qml` 增加同进程的透明 Qt Quick 附属 Window，使用 Tool、Frameless、TransparentForInput、DoesNotAcceptFocus，跟随 videoHost 位置、大小和屏幕 DPI。它不读回视频、不把视频搬入 QML，也不切换用户选择的 UI 绘制后端。
+`Main.qml` 将 HUD 快照和画面布局交给 `PreviewHudRenderer`。Qt Quick 在视频使用的 D3D12 设备上绘制透明纹理；软件 UI 模式只上传 HUD 占用的区域。两种模式都不读取视频像素，不创建覆盖视频的 Windows 窗口。视频线程使用最近一张已就绪的纹理，无需等待 Qt。字幕清空、切页、最小化或切源时不再画 HUD；菜单、对话框继续由原生视频窗口按原规则避让。
 
-`VideoOverlayLayout.h` 复用既有 PreviewView 与 GameSubBand，在物理像素中投影缩放、平移、旋转、黑边、原生像素及自适应宽屏，再转换成 QML 逻辑坐标；控件避让距离也按同一 DPI 转换。无有效视频或字幕区域时返回空矩形。
+`VideoOverlayLayout.h` 继续按实际视频区域、DPI、黑边、缩放、旋转和控件位置布局。视频增强和补帧结束后叠加 HUD；HDR10 只在 HUD 所在区域做线性光混合。XeSS 使用其已有的 UI 图层。普通内嵌字幕、ASS、PGS 和实时翻译继续沿用各自的显示路径。
 
-`main.cpp::syncVideoCovers` 使用现有菜单/对话框区域裁剪该透明窗口。全遮挡时隐藏窗口，不能用空 QWindow mask 表示全遮挡，因为空 mask 会恢复无裁剪。窗口不设置置顶全桌面标志；页面切换、最小化、无内容和引导页会隐藏它。GPU 场景图重建纳入现有恢复通知。
-
-`Subtitles.cpp` 停止把 GameSub 重复交给旧 GDI 叠加层；普通外部/内嵌字幕、ASS、PGS 和既有实时翻译继续使用其专用路径。游戏原生对白已经包含在视频像素中，位置避让仍保留 76%–86% 视频高度。
+HUD 已合成进 Veyra 的预览输出，OBS 应捕获 Veyra 窗口或显示器；实际捕获效果仍待 Windows 实测。直接捕获采集卡或使用 Veyra 虚拟摄像机取到的是另一条输出，不包含预览 HUD。手动录制是否加 HUD 仍由已有录制选项控制。
 
 ## 验证与剩余边界
 
@@ -50,9 +48,9 @@ uv run --with PySide6-Essentials python3 tests/qml/test_video_overlay.py --out-d
 PYTHONPATH=scripts/gamesub/python uv run --with numpy --with scipy python3 -m unittest discover -s scripts/gamesub/tests -p test_veyra_worker.py -q
 ```
 
-几何测试也接入 CMake 的 `veyra_video_overlay_layout_tests`。QML 测试使用真实 Qt Quick，覆盖透明像素、三种字幕模式、长句限行、多频道分区、窄窗、额外 HUD 坐标，以及从生产 Main.qml 直接加载的透明窗口生命周期合同。本轮增加双人衣着独立更新、姓名确认、未知归属、标记归属、单人/未来通报和明确清空检查。GTA6Sub 根项目的警用演示覆盖完整状态与双人外观，当前帧和验收 JSON 位于 `qml/police/previews-people/`，之前的验收帧保留。
+几何测试也接入 CMake 的 `veyra_video_overlay_layout_tests`。QML 测试使用真实 Qt Quick，覆盖透明像素、三种字幕模式、长句限行、多频道分区、窄窗、额外 HUD 坐标，以及从生产 Main.qml 直接加载的预览交接和窗口数量检查。本轮增加双人衣着独立更新、姓名确认、未知归属、标记归属、单人/未来通报和明确清空检查。GTA6Sub 根项目的警用演示覆盖完整状态与双人外观，当前帧和验收 JSON 位于 `qml/police/previews-people/`，之前的验收帧保留。
 
-本机 Qt 版本为 6.12.1；Windows 源码基线要求 Qt >=6.8。尚未完成 Windows C++ 编译和原生 D3D12 合成验收；发布前应在实际 Windows 包检查点击透传、菜单层级、全屏/最小化、跨屏 DPI、GPU/软件 UI 两种设置与录制输出行为。本轮不生成安装包或替换用户运行版本。
+本机 Qt 版本为 6.12.1；Windows 源码基线要求 Qt >=6.8。可运行 `veyra_preview_hud_gpu_tests` 比较 D3D12 合成后的 SDR/HDR10 像素（加 `--software` 验证软件 UI）。实际显示器的 G-SYNC、OBS 捕获和高负载性能仍需在 Windows 实机验证。本轮不生成安装包或替换用户运行版本。
 
 警频字幕已具备显示桥；结构化 HUD 目前仍由演示/调用方提供 `policeStatus`。从音频匹配事件到同一警情、同一目标状态的归并与清理不属于本轮显示层接入，不能把演示状态视为生产识别结果。
 

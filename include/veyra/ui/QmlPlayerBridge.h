@@ -1709,6 +1709,7 @@ public:
     bool recording() const;
     QVariantMap recordingState() const;
     Q_INVOKABLE void updateRecordingHud(const QVariantMap& state);
+    Q_INVOKABLE void updatePreviewHud(const QVariantMap& state);
     QString recordingDirectory() const;
     int recordingBitrateMbps() const;
     int recordingFpsLimit() const;

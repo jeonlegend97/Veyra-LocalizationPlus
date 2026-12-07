@@ -277,59 +277,37 @@ Window {
     readonly property var gameSubRecordingState: veyra.recordingState?.includeGameSubHud === true ? gameSubHudState : null
     onGameSubRecordingStateChanged: if (gameSubRecordingState) veyra.updateRecordingHud(gameSubRecordingState)
 
-    // One owned, transparent Qt Quick surface above the native D3D12 HWND.
-    // It adds no video texture, GPU readback, browser, taskbar entry or input grab.
-    Window {
-        id: videoOverlayWindow
-        objectName: "videoOverlayWindow"
-        transientParent: root
-        screen: root.screen
-        color: "transparent"
-        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus
-        x: root.x + videoHost.x
-        y: root.y + videoHost.y
-        width: Math.max(1,videoHost.width)
-        height: Math.max(1,videoHost.height)
-        property bool overlayHasClip: true // main.cpp clips it around QML menus/dialogs
-        readonly property real pixelRatio: Screen.devicePixelRatio
-        property var layoutData: ({videoRect:Qt.rect(0,0,0,0),captionRect:Qt.rect(0,0,0,0),fontPx:0})
-        visible: root.visible && root.visibility !== Window.Minimized && overlayHasClip
-            && root.shownPage === root.page && veyra.hasSource
-            && ["min","pro","node"].indexOf(root.page) >= 0
-            && !root.onboardingActive && overlays.hasContent
-        function updateLayout() {
-            layoutData=veyra.videoOverlayLayout(width,height,pixelRatio)
-        }
-        onWidthChanged: Qt.callLater(updateLayout)
-        onHeightChanged: Qt.callLater(updateLayout)
-        onScreenChanged: Qt.callLater(updateLayout)
-        onPixelRatioChanged: Qt.callLater(updateLayout)
-        Component.onCompleted: Qt.callLater(updateLayout)
-        Connections {
-            target: veyra
-            function onSnapshotChanged() { videoOverlayWindow.updateLayout() }
-            function onPreferencesChanged() { videoOverlayWindow.updateLayout() }
-            function onSubtitlesChanged() { videoOverlayWindow.updateLayout() }
-            function onCompareChanged() { videoOverlayWindow.updateLayout() }
-        }
-        VideoHudHost {
-            id: overlays
-            // A hidden Window's contentItem has no size until its first show.
-            // Size the HUD from the viewport while it waits for its first caption.
-            width: videoOverlayWindow.width
-            height: videoOverlayWindow.height
-            active: veyra.gameSubEnabled
-            source: veyra.gameSubHudSource
-            hudState: Object.assign({},root.gameSubHudState,{
-                layout: videoOverlayWindow.layoutData,
-                bottomInset: veyra.subtitleBottomInset
-            })
-            onLoadFailed: message => {
-                veyra.gameSubEnabled = false
-                veyra.logUi("gamesub-hud", message)
-                toast.show(message, false)
-            }
-        }
+    readonly property real gameSubDpr: Screen.devicePixelRatio
+    property var gameSubLayout: ({videoRect:Qt.rect(0,0,0,0),captionRect:Qt.rect(0,0,0,0),fontPx:0})
+    function updateGameSubLayout() {
+        gameSubLayout=veyra.videoOverlayLayout(videoHost.width,videoHost.height,gameSubDpr)
+    }
+    readonly property bool gameSubPreviewVisible: root.visible && root.visibility !== Window.Minimized
+        && root.shownPage === root.page && veyra.hasSource
+        && ["min","pro","node"].indexOf(root.page) >= 0 && !root.onboardingActive
+        && videoHost.width>0 && videoHost.height>0
+    readonly property var gameSubPreviewState: root.gameSubPreviewVisible && veyra.gameSubEnabled
+        ? Object.assign({},root.gameSubHudState,{
+            layout: root.gameSubLayout,
+            viewportWidth: videoHost.width,
+            viewportHeight: videoHost.height,
+            pixelRatio: root.gameSubDpr,
+            bottomInset: veyra.subtitleBottomInset
+        }) : ({active:false})
+    onGameSubPreviewStateChanged: veyra.updatePreviewHud(gameSubPreviewState)
+    onGameSubPreviewVisibleChanged: if (gameSubPreviewVisible) Qt.callLater(updateGameSubLayout)
+    onGameSubDprChanged: Qt.callLater(updateGameSubLayout)
+    Connections {
+        target: videoHost
+        function onWidthChanged() { Qt.callLater(root.updateGameSubLayout) }
+        function onHeightChanged() { Qt.callLater(root.updateGameSubLayout) }
+    }
+    Connections {
+        target: veyra
+        function onSnapshotChanged() { if (root.gameSubPreviewVisible) root.updateGameSubLayout() }
+        function onPreferencesChanged() { if (root.gameSubPreviewVisible) root.updateGameSubLayout() }
+        function onSubtitlesChanged() { if (root.gameSubPreviewVisible) root.updateGameSubLayout() }
+        function onCompareChanged() { if (root.gameSubPreviewVisible) root.updateGameSubLayout() }
     }
 
     // Where the picture sits, per page, computed from the design's own layout

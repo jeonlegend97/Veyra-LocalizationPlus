@@ -485,6 +485,7 @@ veyra_add_compute_shader(veyra_shader_nv12_upload Nv12Upload)
 # PresentBlit: fullscreen-triangle pixel blit onto flip-model back buffers.
 veyra_add_graphics_shader_pair(veyra_shader_present_blit PresentBlit)
 veyra_add_graphics_shader_pair(veyra_shader_fullscreen_frame_stats FullscreenFrameStats)
+veyra_add_graphics_shader_pair(veyra_shader_preview_hud PreviewHud)
 veyra_add_compute_shader(veyra_shader_present_motion PresentMotion)
 veyra_add_pixel_shader_variant(veyra_shader_adaptive_blit PresentBlit PresentAdaptive_ps VEYRA_ADAPTIVE_WIDTH)
 veyra_add_compute_shader_variant(veyra_shader_adaptive_motion PresentMotion PresentAdaptiveMotion VEYRA_ADAPTIVE_WIDTH)
@@ -1625,6 +1626,7 @@ if(VEYRA_BUILD_QML_UI AND Qt6_FOUND)
     src/ui/bridge/Chain.cpp
     src/ui/bridge/Recording.cpp
     src/ui/RecordingHudRenderer.cpp
+    src/ui/PreviewHudRenderer.cpp
     src/ui/bridge/VirtualCamera.cpp
     src/ui/bridge/View.cpp
     # Custom (Chrome bridge): local HTTP endpoint the browser extension posts to.
@@ -1700,6 +1702,12 @@ if(VEYRA_BUILD_QML_UI AND Qt6_FOUND)
   # piece of the old shell worth keeping, and its own dialog is what users
   # expect from a desktop app. No QWidget UI is created.
   target_link_libraries(veyra_qml_bridge PUBLIC veyra_engine Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Widgets Qt6::Network PRIVATE Qt6::GuiPrivate shell32 ole32 oleaut32 uiautomationcore iphlpapi ws2_32 ${FFMPEG_LIBRARIES})
+  add_executable(veyra_preview_hud_gpu_tests tests/integration/PreviewHudGpuTests.cpp)
+  target_compile_features(veyra_preview_hud_gpu_tests PRIVATE cxx_std_20)
+  target_compile_options(veyra_preview_hud_gpu_tests PRIVATE /utf-8)
+  target_compile_definitions(veyra_preview_hud_gpu_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+  target_link_libraries(veyra_preview_hud_gpu_tests PRIVATE veyra_qml_bridge d3d12 dxgi)
+
   add_executable(veyra_gamesub_host_tests tests/unit/GameSubSubtitlePolicyTests.cpp)
   target_compile_features(veyra_gamesub_host_tests PRIVATE cxx_std_20)
   target_compile_options(veyra_gamesub_host_tests PRIVATE /utf-8)
@@ -2068,6 +2076,8 @@ add_executable(veyra_sr_reconstruction_tests tests/integration/SrReconstructionT
   endif()
   target_compile_features(veyra_engine PUBLIC cxx_std_20)
   target_sources(veyra_engine PRIVATE src/engine/NrLabRecipe.cpp)
+  target_sources(veyra_engine PRIVATE src/engine/PreviewHudPass.cpp)
+  add_dependencies(veyra_engine veyra_shader_preview_hud)
   target_sources(veyra_engine PRIVATE src/engine/VirtualCamera.cpp src/virtualcam/CameraRegistration.cpp)
   target_link_libraries(veyra_engine PUBLIC veyra_virtualcam_transport advapi32)
   # On-screen text for live translation: OCR reading logic (portable, ported from

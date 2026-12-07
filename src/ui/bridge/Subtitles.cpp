@@ -221,6 +221,20 @@ QUrl QmlPlayerBridge::gameSubHudSource() const {
     return file.empty() ? QUrl{} : QUrl::fromLocalFile(QString::fromStdWString(file.wstring()));
 }
 
+void QmlPlayerBridge::updatePreviewHud(const QVariantMap& state) {
+    const bool active=state.value(QStringLiteral("active")).toBool();
+    if(!active&&!impl_->previewHud)return;
+    if(!active)impl_->previewHudSource=QUrl{};
+    else if(impl_->previewHudSource.isEmpty())impl_->previewHudSource=gameSubHudSource();
+    if(active&&impl_->previewHudSource.isEmpty()){
+        setGameSubEnabled(false);
+        emit notice(tr("未安装增强显示包，请检查 GameSub/ui/Hud.qml"),false);
+        return;
+    }
+    if(!impl_->previewHud)impl_->previewHud=std::make_unique<PreviewHudRenderer>(impl_->engine.previewHud());
+    impl_->previewHud->setState(impl_->previewHudSource,state);
+}
+
 QVariantMap QmlPlayerBridge::videoOverlayLayout(double width,double height,double pixelRatio) const {
     const auto& s=impl_->snapshot;
     const auto projected=makeVideoOverlayLayout(impl_->engine.previewView(),float(width),float(height),
@@ -366,7 +380,7 @@ void QmlPlayerBridge::drawSubtitleOverlay() {
         return;
     }
     if (gameSub) {
-        // GameSub captions are drawn by the shared Qt Quick overlay window.
+        // GameSub captions are composited in the native video presenter.
         // Keep embedded/ASS/bitmap tracks here, but never draw GameSub twice.
         updateSubtitleOverlay(i.subOverlay, draw, view);
         return;

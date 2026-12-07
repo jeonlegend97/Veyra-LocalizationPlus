@@ -944,6 +944,8 @@ VPage {
                     visible: root.section === "gamesub"
                     readonly property bool radioEnabled: Number(veyra.preferences.gameSubRadioEnabled ?? 1) !== 0
                     readonly property bool npcEnabled: Number(veyra.preferences.gameSubNpcEnabled ?? 1) !== 0
+                    readonly property bool belowDialogueAllowed: veyra.gameSubDisplayMode !== 2 || !(radioEnabled || npcEnabled)
+                    readonly property int dialoguePosition: Number(veyra.preferences.gameSubPosition ?? 0)
                     readonly property bool lyricsEnabled: Number(veyra.preferences.gameSubLyricsEnabled ?? 1) !== 0
                     readonly property bool policeEnabled: Number(veyra.preferences.gameSubPoliceEnabled ?? 1) !== 0
                     VH1 { text: qsTr("游戏字幕增强") }
@@ -1079,16 +1081,22 @@ VPage {
                         VRow {
                             objectName: "gamesub-position-row"
                             label: qsTr("对白字幕位置")
-                            hint: qsTr("选择电台、播客与路人字幕的显示位置，自动避开游戏自带字幕；放在上部也会避让警情面板。")
+                            hint: secGameSub.belowDialogueAllowed
+                                ? qsTr("选择电台、播客与路人字幕的显示位置，自动避开游戏自带字幕；放在上部也会避让警情面板。")
+                                : qsTr("双语") + "： " + qsTr("官方字幕下方") + " → " + qsTr("官方字幕上方")
                             enabled: secGameSub.radioEnabled || secGameSub.npcEnabled
                             opacity: enabled ? 1 : 0.5
                             VSeg {
                                 objectName: "set-gamesub-position"
                                 options: [{ id: "1", label: qsTr("上部") },
                                           { id: "2", label: qsTr("官方字幕上方") },
-                                          { id: "0", label: qsTr("官方字幕下方") }]
-                                current: String(veyra.preferences.gameSubPosition ?? 0)
-                                onPicked: id => veyra.setPreference("gameSubPosition", Number(id))
+                                          { id: "0", label: qsTr("官方字幕下方"), disabled: !secGameSub.belowDialogueAllowed }]
+                                current: secGameSub.dialoguePosition === 0 && !secGameSub.belowDialogueAllowed
+                                    ? "2" : String(secGameSub.dialoguePosition)
+                                onPicked: id => {
+                                    if (id !== "0" || secGameSub.belowDialogueAllowed)
+                                        veyra.setPreference("gameSubPosition", Number(id))
+                                }
                             }
                         }
                     }

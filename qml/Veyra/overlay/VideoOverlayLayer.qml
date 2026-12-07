@@ -20,6 +20,11 @@ Item {
     property int gameSubDisplayMode: 0
     property int gameSubSize: 1
     property string gameSubPosition: "belowOfficial"
+    // An already saved lower preset stays saved so a later return to single
+    // language can restore it. Never draw bilingual dialogue in that band.
+    readonly property bool dialogueMovesAbove: gameSubPosition === "belowOfficial"
+        && gameSubDisplayMode === 2 && (radioEnabled || npcEnabled)
+    readonly property string dialoguePosition: dialogueMovesAbove ? "aboveOfficial" : gameSubPosition
     property var layoutData: null
     property var policeCaption: null
     property var policeCaptions: null
@@ -76,7 +81,7 @@ Item {
     readonly property var policeInputs: !policeEnabled ? [] : policeCaptions !== null ? policeCaptions
         : policeCaption !== null ? [policeCaption] : policeChannels.map(c => policeInput(c))
     readonly property bool radioSharesLyricsPosition: radio.captionVisible
-        && ((musicPosition === "bottom" && gameSubPosition === "belowOfficial")
+        && ((musicPosition === "bottom" && dialoguePosition === "belowOfficial")
             || (musicPosition === "top" && gameSubPosition === "top"))
     readonly property bool hasContent: radio.captionVisible || (!radioSharesLyricsPosition && music.hasContent) || police.hasContent || hudHost.children.length > 0
     focus: false
@@ -90,9 +95,12 @@ Item {
         caption: root.entertainmentCaption
         displayMode: root.gameSubDisplayMode
         sizePreset: root.gameSubSize
-        position: root.gameSubPosition
+        position: root.dialoguePosition
         bottomInset: root.bottomInset
-        layoutData: root.layoutData
+        // The bridge projected the saved (lower) preset. Use the shared
+        // above-subtitle geometry for the effective position instead.
+        layoutData: root.dialogueMovesAbove && root.layoutData?.captionRect.height > 0
+            ? null : root.layoutData
         topObstacle: police.statusBounds
     }
     RadioLyricsOverlay {
@@ -123,7 +131,7 @@ Item {
         position: root.policePosition
         showSourceText: root.showSourceText
         gameSubActive: radio.captionVisible
-        gameSubPosition: root.gameSubPosition
+        gameSubPosition: root.dialoguePosition
         topInset: root.topInset
         bottomInset: root.bottomInset
         reducedMotion: root.reducedMotion

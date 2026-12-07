@@ -347,6 +347,36 @@ Window {
     body_scroll.setProperty('contentY', 0)
     settle(80)
 
+    def lower_position_button():
+        return next(item for item in descendants(position)
+                    if isinstance(val(item, 'modelData'), dict) and val(item, 'modelData').get('id') == '0')
+
+    position = sec.findChild(QQuickItem, 'set-gamesub-position')
+    bridge.gameSubDisplayMode = 2
+    settle()
+    check('bilingual dialogue greys out the saved lower preset and highlights the effective upper preset',
+          not lower_position_button().isEnabled() and val(position, 'current') == '2')
+    click_item(lower_position_button())
+    check('clicking the disabled lower preset leaves the saved preference untouched',
+          'gameSubPosition' not in bridge.preferences)
+    caption = hud.findChild(QObject, 'gameSubCaption')
+    below = QRectF(192, 1080*.872, 1536, 1080*.078)
+    state = dict(active=True, position='belowOfficial', displayMode=2,
+                 caption=dict(visible=True, source='radio', original='Traffic report', translation='路况播报'),
+                 layout=dict(videoRect=QRectF(0, 0, 1920, 1080), captionRect=below, fontPx=27))
+    hud.setProperty('hudState', state)
+    settle()
+    check('the visible bilingual HUD uses the upper band even with old lower geometry',
+          val(caption, 'position') == 'aboveOfficial' and val(caption, 'showSecondary')
+          and val(caption, 'band').bottom() <= 1080*.748+.1)
+    bridge.gameSubDisplayMode = 0
+    hud.setProperty('hudState', {**state, 'displayMode': 0})
+    settle()
+    check('single language restores the lower preset and the projected lower band',
+          lower_position_button().isEnabled() and val(position, 'current') == '0'
+          and val(caption, 'position') == 'belowOfficial' and val(caption, 'band') == below)
+    hud.setProperty('hudState', {})
+
     # 3. Verify clicking each of the 4 independent channel switches persists its own preference and updates style enablement.
     radio_sw = sec.findChild(QQuickItem, 'set-gamesub-radio')
     npc_sw = sec.findChild(QQuickItem, 'set-gamesub-npc')

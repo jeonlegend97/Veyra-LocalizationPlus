@@ -15,7 +15,9 @@
 #include <rhi/qrhi.h>
 #include <rhi/qrhi_platform.h>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <format>
 
 namespace veyra::ui {
 namespace {
@@ -65,7 +67,11 @@ struct PreviewHudRenderer::Impl {
     };
     std::array<Target,4> targets;
     QImage software;
-    bool softwareScene=false,dirty=true,failed=false;
+    bool softwareScene=false,dirty=true;
+    static constexpr unsigned maxRetries=2;
+    static constexpr auto retryDelay=std::chrono::milliseconds(500);
+    unsigned failures=0;
+    std::chrono::steady_clock::time_point retryAt{};
     qreal ratio=0;
 
     void clearTargets() {
@@ -78,7 +84,15 @@ struct PreviewHudRenderer::Impl {
         clearTargets();
         if(control&&window&&!softwareScene)control->invalidate();
         viewScale=nullptr;item.reset();window.reset();control.reset();engine.reset();rhi.reset();
-        applied.clear();dirty=true;failed=false;
+        applied.clear();dirty=true;
+    }
+    void fail(const char* stage) {
+        resetScene();
+        ++failures;
+        retryAt=std::chrono::steady_clock::now()+retryDelay;
+        log::warn("preview-hud",std::format(
+            "could not render GameSub on the video device ({}; attempt {}/{}; {})",
+            stage,failures,maxRetries+1,failures<=maxRetries?"retrying":"retries exhausted"));
     }
     ~Impl() { timer.stop();resetScene(); }
     bool init() {
@@ -173,16 +187,13 @@ struct PreviewHudRenderer::Impl {
         auto next=mailbox.surface.load();
         if(!next||!mailbox.enabled.load())return;
         if(next!=surface){
-            if(!surface||next->device.Get()!=surface->device.Get())resetScene();
+            if(!surface||next->device.Get()!=surface->device.Get()||failures)resetScene();
             else { clearTargets();dirty=true; }
             surface=std::move(next);
+            failures=0;
         }
-        if(failed)return;
-        const auto fail=[this]{
-            failed=true;mailbox.frame.store(nullptr);
-            log::warn("preview-hud","could not render GameSub on the video device");
-        };
-        if(!item&&!init())return fail();
+        if(failures>maxRetries||(failures&&std::chrono::steady_clock::now()<retryAt))return;
+        if(!item&&!init())return fail("initialization");
         const QSize extent(int(surface->width),int(surface->height));
         const qreal newRatio=std::max(1.0,state.value("pixelRatio",1.0).toDouble());
         const QSizeF canvas(extent.width()/newRatio,extent.height()/newRatio);
@@ -191,7 +202,7 @@ struct PreviewHudRenderer::Impl {
             window->resize(canvas.toSize());
             if(softwareScene){
                 software=QImage(extent,QImage::Format_RGBA8888_Premultiplied);
-                if(software.isNull())return fail();
+                if(software.isNull())return fail("software render target allocation");
                 software.fill(Qt::transparent);software.setDevicePixelRatio(ratio);
                 auto target=QQuickRenderTarget::fromPaintDevice(&software);
                 target.setDevicePixelRatio(ratio);window->setRenderTarget(target);
@@ -222,7 +233,11 @@ struct PreviewHudRenderer::Impl {
         const QRect full(QPoint(),extent);
         const QRect bounds=physical.isEmpty()?full:full.intersected(physical.toAlignedRect());
         if(bounds.isEmpty()){mailbox.frame.store(nullptr);dirty=false;return;}
-        if(auto* target=writable();target&&!render(*target,extent,bounds))fail();
+        if(auto* target=writable()){
+            if(!render(*target,extent,bounds))return fail("offscreen frame");
+            if(failures)log::info("preview-hud","GameSub preview rendering recovered");
+            failures=0;
+        }
     }
 };
 
@@ -239,9 +254,10 @@ void PreviewHudRenderer::setState(const QUrl& source,const QVariantMap& state) {
     if(!active){
         d.mailbox.enabled=false;d.mailbox.frame.store(nullptr);d.timer.stop();
         if(d.item&&d.applied!=state){d.item->setProperty("hudState",state);d.applied=state;d.dirty=true;}
+        d.failures=0;
         return;
     }
-    if(d.source!=source){d.resetScene();d.source=source;}
+    if(d.source!=source){d.resetScene();d.source=source;d.failures=0;}
     d.mailbox.enabled=true;
     if(!d.timer.isActive())d.timer.start();
 }

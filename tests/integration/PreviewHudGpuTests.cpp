@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "veyra/Log.h"
 #include "veyra/engine/PreviewHudPass.h"
 #include "../../src/ui/PreviewHudRenderer.h"
 #include <QElapsedTimer>
@@ -146,5 +147,17 @@ Item {
             "HUD scales with a larger provider swapchain without moving its relative position");
     hud.setState(path,{{"active",false}});
     require(!state.frame.load(),"disabled HUD is immediately clear");
+    const auto recoveringHudFile=dir.filePath("RecoveringHud.qml");
+    const auto recoveringHud=QUrl::fromLocalFile(recoveringHudFile);
+    hud.setState(recoveringHud,{{"active",true}});
+    until([]{
+        return veyra::Logger::instance().latestProblem().find(
+            "could not render GameSub on the video device")!=std::string::npos;
+    },"missing HUD reaches the real offscreen failure path");
+    require(!state.frame.load(),"failed HUD leaves video unmodified");
+    require(QFile::copy(qml.fileName(),recoveringHudFile),"restore HUD at the same source URL");
+    until([&]{return bool(state.frame.load());},"offscreen HUD recovers without a source, surface or enable change");
+    composite(surface->device.Get(),queue.Get(),DXGI_FORMAT_R8G8B8A8_UNORM,*state.frame.load());
+    std::puts("PASS: transient offscreen failure recovered and submitted visible HUD pixels");
     std::puts("PASS: preview HUD tiles are rendered without an on-screen window, SDR/HDR pixels match, and empty/disable clears output");
 }

@@ -4171,7 +4171,10 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                         auto raw=std::move(graph);
                         graph=std::move(prepared.graph);
                         if(prepared.presenter){
+                            // The retired presenter closes asynchronously; it must not clear the live HUD.
+                            presenter->setPreviewHud(nullptr);
                             std::swap(presenter,prepared.presenter);
+                            presenter->setPreviewHud(&previewHud_);
                             presenter->setCapture(liveScreenshot.needsFrame() ? &capturesWithScreenshot : &captures_);
                             presenter->setDisplayStates(&displayStates_);
                             presenterGeneration=0;

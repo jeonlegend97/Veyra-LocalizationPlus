@@ -14,7 +14,7 @@ import sqlite3
 from .police_clothing import clothing_update, merge_clothing
 from .police_support import support_update
 from .police_semantics import normalize_reviewed_effects
-from .police_ui_metadata import annotation_is_accepted, common_effects, apply_reviewed_effects, project_display_location
+from .police_ui_metadata import annotation_is_accepted, common_effects, apply_reviewed_effects, project_display_location, merge_single_person
 
 
 VERIFIED = {'verified_event', 'verified_speech_context', 'verified_grammar_no_event_id'}
@@ -242,10 +242,10 @@ def _project_rule(document):
         result['threat'] = dict(label='重武装嫌犯' if 'dispatch: suspect confirmed heavily armed' in rules else '武装嫌犯', certainty='confirmed')
     if 'dispatch: suspects have split up' in rules:
         result['suspects'] = dict(state='split', label='多名嫌犯已分开')
-    known = {'dispatch: suspect known - jason duval': ('jason', '杰森·杜瓦尔'),
-             'dispatch: suspect known with priors - jason duval': ('jason', '杰森·杜瓦尔'),
-             'dispatch: suspect known - lucia caminos': ('lucia', '露西娅·卡米诺斯'),
-             'dispatch: suspect known with priors - lucia caminos': ('lucia', '露西娅·卡米诺斯')}
+    known = {'dispatch: suspect known - jason duval': ('jason', '杰森'),
+             'dispatch: suspect known with priors - jason duval': ('jason', '杰森'),
+             'dispatch: suspect known - lucia caminos': ('lucia', '露西娅'),
+             'dispatch: suspect known with priors - lucia caminos': ('lucia', '露西娅')}
     for rule in rules & known.keys():
         _, name = known[rule]
         result['suspects'] = dict(state='identified', label=name, identified=True)
@@ -357,6 +357,7 @@ class PoliceCatalog:
                     message_intent=a.get('message_intent'), action_phase=a.get('action_phase'),
                     meaning_zh=next(iter(meanings)) if len(meanings) == 1 else '',
                     normalized_effects=deepcopy(common.get('_ui_effects', [])),
+                    schema_version=min((d.get('ui_annotation', {}).get('schema_version', 1) for d in documents), default=1),
                     semantic_review_refs=[d.get('ui_annotation', {}).get('review_refs', []) for d in documents],
                     updates=common if verified else {}, alias_metadata_agrees=all(p == projections[0] for p in projections),
                     **({'pursuit_reset':'suspect_down'} if suspect_down else {}))
@@ -484,6 +485,7 @@ class PoliceState:
                 if item.get('stage') != 'reported':
                     self.status['deployments'] = [i for i in old if i['unit'] != item['unit']] + [item]
         self._refresh_wanted_style(stamp)
+        self._refresh_action(stamp)
         # Keep the complete recognized information, even where no HUD fact is defined.
         self.status['lastReport'] = {k: deepcopy(v) for k, v in report.items() if k != 'updates'}
 
@@ -512,10 +514,40 @@ class PoliceState:
                      or (reliable(vehicle) and vehicle.get('mode') != 'foot' and any(vehicle.get(k) for k in
                              ('model', 'vehicleClass', 'colorKey'))))
             style = ('heat_known' if known else 'heat_unknown') if phase == 'heat' else (
-                'responding' if phase == 'reported' and known else phase)
+                'responding' if phase == 'pursuit' and visual.get('state') not in ('visual','regained') else phase)
             previous = self.status.get('wantedStyle', {})
             self.status['wantedStyle'] = dict(state=style, traitsKnown=bool(known),
                 updatedAt=stamp if previous.get('state') != style else previous['updatedAt'])
+
+    def _refresh_action(self, stamp):
+        visual=self.status.get('visual',{})
+        search=self.status.get('search',{})
+        style=self.status.get('wantedStyle',{})
+        state=style.get('state','responding')
+        if not style and visual.get('state') in ('reported','suspected'):
+            state='reported'
+        if search.get('state') == 'standdown' and search.get('updatedAt',-1) >= max(
+                visual.get('updatedAt',-1),style.get('updatedAt',-1)):
+            state='inactive'
+        if state == 'inactive':
+            for key in ('mobility','location','displayLocation','knownLocation','deploymentLocation',
+                        'appearance','appearances','clothing','deployments','deploymentPlans',
+                        'deploymentNotice','threat','_threats','_appearanceKnowledge','tracker',
+                        '_directVisual','_visualContacts','_multiplePeople'):
+                self.status.pop(key,None)
+        labels={'heat_known':'区域警戒 · 特征已知','heat_unknown':'区域警戒 · 特征未知',
+                'inactive':'各单位撤回','responding':'正在响应','reported':'接到报案',
+                'visual_lost':'失去目视','pursuit':'重新目视' if visual.get('state') == 'regained' else '目视追捕'}
+        if state == 'pursuit' or state != 'inactive' and search.get('state') == 'standdown':
+            self.status.pop('search',None)
+        if state == 'visual_lost' and search.get('state') in ('active','ordered'):
+            labels[state]='失去目视 · 搜寻中'
+        if state == 'reported' and visual.get('state') == 'suspected': labels[state]='疑似发现'
+        if not (style or visual or search): return
+        clock=max(style.get('updatedAt',-1),visual.get('updatedAt',-1),
+                  search.get('updatedAt',-1) if state in ('inactive','visual_lost') else -1)
+        self.status['action'] = dict(state=state,label=labels.get(state,'正在响应'),updatedAt=clock)
+        self.status['wantedStyle']=dict(style,state=state,updatedAt=clock)
 
     def _mobility(self, update, stamp, *, replace_conflicts=True):
         old = self.status.get('mobility', {})
@@ -546,6 +578,7 @@ class PoliceState:
         if not self.status:
             return None
         result = deepcopy(self.status)
+        merge_single_person(result)
         # Generic observed appearance is a knowledge fact, never a fabricated
         # description. Prefer actual descriptions/garments in the same space.
         for subject,knowledge in result.get('_appearanceKnowledge',{}).items():
@@ -565,6 +598,7 @@ class PoliceState:
                     match.update(known=True,knownUpdatedAt=knowledge['updatedAt'])
                 elif not any(p.get('subjectId') == subject and p.get('parts') for p in result.get('clothing',[])):
                     people.append(deepcopy(knowledge))
+        merge_single_person(result)
         # Native data also contains unused third-suspect sentences. Preserve
         # their canonical facts, while the approved HUD only has two people.
         for key in ('appearances','clothing'):

@@ -5,14 +5,14 @@ from .vendor import stft
 
 
 MEDIA_CHANNELS = frozenset(('radio', 'podcast', 'music'))
-MEDIA_STEREO_LIMIT_DB = 5.
+MEDIA_STEREO_LIMIT_DB = 8.
 _HOP = 256
 _WINDOW = np.hanning(514)[1:-1]
 
 
 def media_stereo_suppressed(match):
     difference = getattr(match, 'media_stereo_difference_db', None)
-    # An exactly 5dB float32 gain can differ by a fraction of a micro-dB.
+    # An exactly 8dB float32 gain can differ by a fraction of a micro-dB.
     return difference is not None and abs(difference) > MEDIA_STEREO_LIMIT_DB+1e-6
 
 

@@ -1,4 +1,4 @@
-"""The 5dB gate follows each matched recording, not whole-mix loudness."""
+"""The 8dB gate follows each matched recording, not whole-mix loudness."""
 from contextlib import contextmanager
 from dataclasses import replace
 import hashlib
@@ -132,8 +132,9 @@ class MediaStereoGateTests(unittest.TestCase):
     def measurement(engine, rid):
         return next(c for c in engine.channels if c.resource.id == rid).published.line.match
 
-    def test_threshold_is_absolute_and_exactly_five_is_allowed(self):
-        for db, blocked in [(0., False), (4.99, False), (5., False), (5.01, True), (-5.01, True)]:
+    def test_threshold_is_absolute_and_exactly_eight_is_allowed(self):
+        for db, blocked in [(0., False), (5., False), (7.99, False), (8., False),
+                            (-8., False), (8.01, True), (-8.01, True)]:
             match = SimpleNamespace(media_stereo_difference_db=db)
             self.assertEqual(media_stereo_suppressed(match), blocked)
         self.assertFalse(media_stereo_suppressed(None))
@@ -146,7 +147,7 @@ class MediaStereoGateTests(unittest.TestCase):
             hits = [(int(h), int(t)) for t, h in lib.hashes(source)]
         finally:
             lib.close()
-        for db, blocked in [(4.9, False), (5., False), (5.1, True), (-5.1, True)]:
+        for db, blocked in [(7.9, False), (8., False), (-8., False), (8.1, True), (-8.1, True)]:
             with self.subTest(db=db):
                 pcm = np.column_stack((source, source*10**(-db/20)))
                 difference, count = matched_stereo_difference(AudioWindow(pcm, RATE, 102.), CFG, len(source), hits)
@@ -159,10 +160,10 @@ class MediaStereoGateTests(unittest.TestCase):
         path = self.root/'radio.sqlite'
         build(path, self.root/'radio-index', CFG, hashlib.sha256(path.read_bytes()).hexdigest())
         source = self.sources['radio']
-        pcm = np.column_stack((source, source*10**(-8/20)))
+        pcm = np.column_stack((source, source*10**(-10/20)))
         with self.engine(('radio',), compact=True) as engine:
             snapshot = self.lock(engine, pcm)
-            self.assertGreater(self.measurement(engine, 'radio').media_stereo_difference_db, 5.)
+            self.assertGreater(self.measurement(engine, 'radio').media_stereo_difference_db, 8.)
             self.assertEqual(snapshot['captions'], [])
 
     def test_multichannel_uses_declared_front_pair_and_rejects_unknown_layouts(self):
@@ -204,7 +205,7 @@ class MediaStereoGateTests(unittest.TestCase):
         stream.epoch = 1
         with patch.object(worker, '_write') as output:
             stream.publish(display, 102_000_000)
-            display.line = replace(display.line, match=replace(match, media_stereo_difference_db=8.))
+            display.line = replace(display.line, match=replace(match, media_stereo_difference_db=10.))
             stream.publish(display, 102_100_000)
             caption = [call for call in output.call_args_list if call.args[0] == 'caption'][-1]
             self.assertIsNone(caption.kwargs['valid_until_us'])
@@ -232,17 +233,17 @@ class MediaStereoGateTests(unittest.TestCase):
     def test_balanced_background_cannot_hide_a_biased_target_from_the_gate(self):
         source = self.sources['podcast']
         background = 2*np.sin(2*np.pi*100*np.arange(len(source))/RATE)
-        pcm = np.column_stack((source+background, source*10**(-8/20)+background)).astype('float32')
+        pcm = np.column_stack((source+background, source*10**(-10/20)+background)).astype('float32')
         raw_difference = abs(10*np.log10(np.mean(pcm[:, 0]**2)/np.mean(pcm[:, 1]**2)))
         self.assertLess(raw_difference, 1.)
         with self.engine(('podcast',)) as engine:
             snapshot = self.lock(engine, pcm)
-            self.assertGreater(self.measurement(engine, 'podcast').media_stereo_difference_db, 5.)
+            self.assertGreater(self.measurement(engine, 'podcast').media_stereo_difference_db, 8.)
             self.assertEqual(snapshot['captions'], [])
 
     def test_same_mix_can_keep_radio_and_hide_only_music_in_both_paths(self):
         radio, music = self.sources['radio'], self.sources['music']
-        pcm = np.column_stack((radio+music, radio+music*10**(-8/20))).astype('float32')
+        pcm = np.column_stack((radio+music, radio+music*10**(-10/20))).astype('float32')
         for stream in (False, True):
             with self.subTest(stream=stream), self.engine(stream=stream, dialogue=True) as engine:
                 if stream:
@@ -254,7 +255,7 @@ class MediaStereoGateTests(unittest.TestCase):
                 else:
                     snapshot = self.lock(engine, pcm)
                 self.assertLess(self.measurement(engine, 'radio').media_stereo_difference_db, 1.)
-                self.assertGreater(self.measurement(engine, 'music').media_stereo_difference_db, 5.)
+                self.assertGreater(self.measurement(engine, 'music').media_stereo_difference_db, 8.)
                 self.assertIsNone(snapshot['music'])
                 ids = {c['channel'] for c in snapshot['captions']}
                 self.assertEqual(ids, {'radio', 'npc', 'police_dispatch'})
@@ -262,7 +263,7 @@ class MediaStereoGateTests(unittest.TestCase):
     def test_gain_transition_hides_and_restores_without_resetting_the_song(self):
         source = self.sources['music']
         gains = np.ones(len(source), np.float32)
-        gains[round(2.5*RATE):round(3.5*RATE)] = 10**(-8/20)
+        gains[round(2.5*RATE):round(3.5*RATE)] = 10**(-10/20)
         pcm = np.column_stack((source, source*gains))
         with self.engine(('music',)) as engine:
             self.assertIsNotNone(self.lock(engine, pcm)['music'])
@@ -289,7 +290,7 @@ class MediaStereoGateTests(unittest.TestCase):
     def test_protocol_clears_target_lyrics_while_other_channels_continue(self):
         source = self.sources['music']
         gains = np.ones(len(source), np.float32)
-        gains[round(2.5*RATE):] = 10**(-8/20)
+        gains[round(2.5*RATE):] = 10**(-10/20)
         pcm = np.column_stack((source, source*gains))
         with self.engine(('music',), dialogue=True) as engine:
             self.lock(engine, pcm)

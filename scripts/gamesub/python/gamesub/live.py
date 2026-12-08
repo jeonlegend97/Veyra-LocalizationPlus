@@ -6,6 +6,7 @@ from .fingerprint import Evidence,Library,audio_view,audio_views,resample_audio
 from .tracker import Timeline,Tracker,BroadcastSpeechTracker
 from .music import MusicTracker, lyric_text, song_metadata, song_snapshot
 from .police_metadata import PoliceState
+from .media_balance import MEDIA_CHANNELS, media_stereo_suppressed
 
 from .audio import AudioInput, devices
 
@@ -75,7 +76,8 @@ class Display:
         now=time.monotonic() if now is None else now
         with self.lock:
             l=self.line
-            active=l.state=='LOCKED' and now<l.expires
+            media_blocked = (self.source_kind in MEDIA_CHANNELS or self.music is not None) and media_stereo_suppressed(l.match)
+            active=l.state=='LOCKED' and now<l.expires and not media_blocked
             pos=l.pos+now-l.stamp if active else 0.
             active=active and 0<=pos<=self.duration
             t=pos+self.offset
@@ -91,7 +93,7 @@ class Display:
                 matched_hash_count=l.match.matched_hash_count if active else 0,source_text=src if self.bilingual else '',
                 translated_text=zh,speaker=sp,cue_start_seconds=cue_start,cue_end_seconds=cue_end,
                 source_kind=self.source_kind if cue else '',
-                music=song_snapshot(self.music,self.cues,l,self.duration,self.offset,now),
+                music=None if media_blocked else song_snapshot(self.music,self.cues,l,self.duration,self.offset,now),
                 police_status=self.police_status,
                 level_db=round(self.level,1),dropped_blocks=self.drops,
                 match_ms=round(self.work_ms,1),diagnostic=self.error,running=self.running)

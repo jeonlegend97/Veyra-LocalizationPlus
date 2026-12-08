@@ -14,6 +14,7 @@ import numpy as np
 from .config import Config
 from .fingerprint import Library, resample_audio
 from .live import Display, Engine
+from .media_balance import MEDIA_CHANNELS, media_stereo_suppressed
 from .web import Server
 
 
@@ -529,6 +530,16 @@ class _Stream:
                           channels=captions)
             return
         line = display.line
+        if (media_stereo_suppressed(line.match)
+                and (getattr(display, 'source_kind', '') in MEDIA_CHANNELS
+                     or getattr(display, 'music', None) is not None)
+                and self.presented_police is None):
+            # A legacy caption's reading hold cannot bypass a current media
+            # rejection. Preserve its recognizer clock for balanced playback.
+            self.presented_cue = None
+            self._publish_caption(now_us, reason='media_stereo', state='SEARCHING',
+                                  valid_until_us=None, playout_us=None)
+            return
         if (not (snapshot['source_text'] or snapshot['translated_text'])
                 and getattr(display, 'source_kind', '') == 'police'
                 and line.state == 'LOCKED' and line.match is not None
@@ -603,7 +614,9 @@ def _serve(lib, fd):
 
 
 def _serve_stream(lib, fd, obs):
+    from .multi import AudioWindow
     cfg = lib.cfg
+    lib.media_stereo = True
     display = Display()
     engine = Engine(lib, display)
     stream = _Stream(cfg, obs, stack_police=True)
@@ -629,8 +642,13 @@ def _serve_stream(lib, fd, obs):
                 continue
         parts, end_us, consumed, _ = window
         lib.audio_channel_mask = channel_mask
-        y = resample_audio(np.concatenate(parts[::-1]), rate, cfg.rate)
-        engine.step(y, end_us/1_000_000)
+        samples = np.concatenate(parts[::-1])
+        y = resample_audio(samples, rate, cfg.rate)
+        lib.query_cache = AudioWindow(samples, rate, end_us/1_000_000, channel_mask)
+        try:
+            engine.step(y, end_us/1_000_000)
+        finally:
+            lib.query_cache = None
         with stream.cv:
             if not stream.closed and generation == stream.generation:
                 stream.publish(display, _clock_us())

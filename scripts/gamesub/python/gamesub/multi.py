@@ -14,6 +14,7 @@ from scipy.signal import resample_poly
 
 from .fingerprint import mono
 from .live import Display, Engine
+from .media_balance import MEDIA_CHANNELS, media_stereo_suppressed
 from .police_metadata import PoliceState
 from .vendor.landmark import landmarks2hashes
 
@@ -185,6 +186,7 @@ class Channel:
         lib = engine = None
         try:
             lib = self.resource.open()
+            lib.media_stereo = self.resource.id in MEDIA_CHANNELS
             display = Display()
             conversation = getattr(lib, 'conversations', None) is not None
             def create_engine(mode):
@@ -307,6 +309,8 @@ class Channel:
 
     def caption(self, now, offset):
         with self.cv:
+            if self.resource.id in MEDIA_CHANNELS and media_stereo_suppressed(self.published.line.match):
+                return None
             offset_ms = round(offset*1000)
             held = getattr(self, 'npc_caption', None)
             conversation = getattr(self.published, 'conversation', None)

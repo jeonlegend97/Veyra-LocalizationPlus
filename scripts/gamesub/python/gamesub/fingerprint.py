@@ -60,6 +60,8 @@ class Match:
     evidence_age: float
     reference_id: str | None = None  # optional internal reference for a public source identity
     variant: str | None = None
+    media_stereo_difference_db: float | None = None
+    media_stereo_points: int = 0
 
 @dataclass(frozen=True)
 class Evidence:
@@ -292,10 +294,16 @@ class Library:
             return count,n,d,max(0.,dur-max(ends)*frame),pos
 
         def match(row,second=0):
-            count,n,_,age,pos=row
+            count,n,origin,age,pos=row
             id,_,length=self.tracks[n]
             conf=min(1.,count/(2*c.min_votes))*(1-second/max(count,1))
-            return Match(id,min(pos,length),end,round(conf,4),count,second,age)
+            difference, points = None, 0
+            if getattr(self, 'media_stereo', False):
+                from .media_balance import matched_stereo_difference
+                difference, points = matched_stereo_difference(getattr(self, 'query_cache', None),
+                                                              c, len(y), pairs(n, origin))
+            return Match(id,min(pos,length),end,round(conf,4),count,second,age,
+                         media_stereo_difference_db=difference, media_stereo_points=points)
 
         for (n,d),upper in scores.most_common():
             if upper<c.min_votes//2 or (len(ranked)>=2 and upper<=ranked[1][0]): break

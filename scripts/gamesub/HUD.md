@@ -49,6 +49,7 @@
 | `caption` | 已通过后端和宿主时效核验的字幕；字段沿用 `visible/original/translation/source/audioId/channels` |
 | `layout` | QML 逻辑坐标中的 `videoRect`、`captionRect` 和 `fontPx`，沿用宿主画面投影；空字幕矩形明确表示隐藏 |
 | `displayMode` | 0 中文优先、1 原文、2 双语 |
+| `radioDisplayMode` / `npcDisplayMode` / `musicDisplayMode` / `policeLanguageMode` | 各频道独立语言，0/1/2；未提供或 -1 时跟随 `displayMode` |
 | `size` / `position` | 现有三档字号和 `belowOfficial/top/aboveOfficial` 位置 |
 | `music` | 可选歌曲快照：`visible/audioId/title/artist/currentIndex/cues`；每条歌词含 `index/original/translation`，由后端音频时钟选择当前句 |
 | `musicEnabled` / `musicPosition` | 歌词开关和 `right/left/top/bottom` 位置；左右位置显示曲目信息 |

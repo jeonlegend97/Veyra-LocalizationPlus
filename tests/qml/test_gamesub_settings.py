@@ -76,6 +76,9 @@ class SettingsBridge(QObject):
         return dict(available=False, pending=False, busy=False, plugin=0,
                     database=dict(version='', notes='', url=''))
 
+    @Property(str, constant=True)
+    def gpuPriorityMode(self): return 'auto'
+
     @Slot(str, 'QVariant', result=bool)
     def setPreference(self, key, value):
         self._prefs = {**self._prefs, key: value}
@@ -334,6 +337,21 @@ Window {
 
     check('upstream and custom settings do not duplicate the master switch',
           sum(item.objectName() == 'set-gamesub-subtitles' for item in descendants(page)) == 1)
+    for source, key, choice, label in (
+        ('radio', 'gameSubRadioDisplayMode', '0', '中文优先'),
+        ('npc', 'gameSubNpcDisplayMode', '1', '仅原文'),
+        ('lyrics', 'gameSubLyricsDisplayMode', '2', '双语'),
+        ('police', 'gameSubPoliceLanguageMode', '1', '仅原文'),
+    ):
+        control = sec.findChild(QQuickItem, 'set-gamesub-'+source+'-language')
+        check(source+' language follows the shared setting by default', val(control, 'value') == '跟随默认')
+        control.picked.emit(choice)
+        settle(30)
+        check(source+' language persists independently', bridge.preferences.get(key) == int(choice) and val(control, 'value') == label)
+    check('four channel language overrides coexist',
+          [bridge.preferences.get('gameSub'+source+'DisplayMode') for source in ('Radio','Npc','Lyrics')] == [0,1,2]
+          and bridge.preferences.get('gameSubPoliceLanguageMode') == 1
+          and bridge.preferences.get('gameSubPoliceDisplayMode') is None)
     click_item(sec.findChild(QQuickItem, 'set-gamesub-open-dir'))
     check('directory button calls the host entry point', bridge.opened_directories == 1)
 

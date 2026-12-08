@@ -31,13 +31,13 @@ VideoOverlayLayer {
 
 ## 预览视频与 HUD
 
-`Main.qml` 将 HUD 快照和画面布局交给 `PreviewHudRenderer`。Qt Quick 在视频使用的 D3D12 设备上绘制透明纹理；软件 UI 模式只上传 HUD 占用的区域。两种模式都不读取视频像素，不创建覆盖视频的 Windows 窗口。视频线程使用最近一张已就绪的纹理，无需等待 Qt。字幕清空、切页、最小化或切源时不再画 HUD；菜单、对话框继续由原生视频窗口按原规则避让。
+`Main.qml` 使用官方 2.2.5 的 `videoOverlayController` 分别提交显示与捕获状态。`RecordingHudRenderer` 在离屏 Qt Quick 场景中绘制 HUD，裁剪透明区域后交给 `GpuOverlayCompositor`，在视频增强和补帧之后合成。显示、录制和虚拟摄像机沿用官方的双层字幕/HUD 管线；不创建外部覆盖窗口。
 
 `VideoOverlayLayout.h` 继续按实际视频区域、DPI、黑边、缩放、旋转和控件位置布局。视频增强和补帧结束后叠加 HUD；HDR10 只在 HUD 所在区域做线性光混合。XeSS 使用其已有的 UI 图层。普通内嵌字幕、ASS、PGS 和实时翻译继续沿用各自的显示路径。
 
 设置 → 游戏字幕增强 → HDR 输出字幕亮度可选正常字幕（100 尼特）或 HDR 字幕（203 尼特，默认）。选择保存到用户偏好，只调整 HDR10 / scRGB 预览里的 GameSub 字幕和 HUD；SDR 输出、游戏画面和 Veyra 自带录制路径不受影响。
 
-HUD 已合成进 Veyra 的预览输出，OBS 应捕获 Veyra 窗口或显示器；实际捕获效果仍待 Windows 实测。直接捕获采集卡或使用 Veyra 虚拟摄像机取到的是另一条输出，不包含预览 HUD。手动录制是否加 HUD 仍由已有录制选项控制。
+预览、手动录制、即时回放和虚拟摄像机的叠加开关与默认值采用官方 2.2.5。显示状态含预览几何与 HDR 亮度；捕获状态独立提交，并按输出尺寸重新布局。直接捕获采集卡仍不会得到播放器后置叠加的 HUD。本次未实测 Windows 捕获输出。
 
 ## 验证与剩余边界
 
@@ -52,7 +52,7 @@ PYTHONPATH=scripts/gamesub/python uv run --with numpy --with scipy python3 -m un
 
 几何测试也接入 CMake 的 `veyra_video_overlay_layout_tests`。QML 测试使用真实 Qt Quick，覆盖透明像素、三种字幕模式、长句限行、多频道分区、窄窗、额外 HUD 坐标，以及从生产 Main.qml 直接加载的预览交接和窗口数量检查。本轮增加双人衣着独立更新、姓名确认、未知归属、标记归属、单人/未来通报和明确清空检查。GTA6Sub 根项目的警用演示覆盖完整状态与双人外观，当前帧和验收 JSON 位于 `qml/police/previews-people/`，之前的验收帧保留。
 
-本机 Qt 版本为 6.12.1；Windows 源码基线要求 Qt >=6.8。可运行 `veyra_preview_hud_gpu_tests` 比较 D3D12 合成后的 SDR/HDR10 像素（加 `--software` 验证软件 UI）。实际显示器的 G-SYNC、OBS 捕获和高负载性能仍需在 Windows 实机验证。本轮不生成安装包或替换用户运行版本。
+本机 Qt 版本为 6.12.1；Windows 源码基线要求 Qt >=6.8。原私有 `PreviewHud` 渲染器已由官方实现替换。当前 CPU 合同测试为 `veyra_gpu_overlay_tests`，录制双层 GPU 测试为 `veyra_record_overlay_gpu_tests`；本次仅执行本机可运行的检查。实际显示器的 G-SYNC、OBS 捕获和高负载性能仍需在 Windows 实机验证。本轮不生成安装包或替换用户运行版本。
 
 警频字幕已具备显示桥；结构化 HUD 目前仍由演示/调用方提供 `policeStatus`。从音频匹配事件到同一警情、同一目标状态的归并与清理不属于本轮显示层接入，不能把演示状态视为生产识别结果。
 

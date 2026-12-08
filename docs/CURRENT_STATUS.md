@@ -1,16 +1,16 @@
 # 当前项目状态
 
-本仓库自 **2026-12-06** 起以 **Veyra 2.2.4 + GameSub** 作为 `main` 主线。官方基底为 `v2.2.4`（`d4f731fe9e5cd136c024aa57fcd74299b9b9804e`），沿用该版本补帧方案，并保留警频、电台、路人和歌曲功能。
+本 fork 的 `main` 已于 2026-12-08 升级到官方 `v2.2.5`（`4be50a12a51dbb874a9f973ce7451ea610d8d710`），保留 GameSub 自有功能。冲突采用官方播放器、GPU 字幕和 HUD 合成实现；分频道语言、自定义布局、警频独立位置、警情重置及 HDR 字幕亮度接入官方管线。[本次升级与验证](GAMESUB_BASE_2.2.5.md)。以下发行信息为官方记录，不代表本 fork 已生成新运行包。
 
-本机主线工作树为 `/Users/liusihang/.codex/worktrees/veyra-version-223/Veyra-GameSub`；目录名沿用历史名称，当前分支为 `main`。`codex/veyra-2.2.4` 保留本次整合版本；`codex/veyra-2.2.2` 继续独立维护。旧 `main` 提交历史通过合并保留，文件内容采用 2.2.4 维护版本。
+更新于 2026-12-07。
 
-主线包含全量规范化警频 metadata 的读取、归并和既有 HUD 联动代码，以及按用户指定双布局演示恢复的警频 UI、分辨率适配和动画优化。语音数据库作为独立资源交付，不写入源码 Git。本次额外执行 55 项 metadata 联动测试通过；HUD 沿用同一源码已完成的 583 项相关检查及 2.2.4 的 78 项状态与动画检查。
+- **[Veyra 2.2.5](https://github.com/Likely7/Veyra-NRVideo/releases/tag/v2.2.5) 正式发布**：仅提供绿色便携压缩包（不含 EXE 安装器），分为标准版（`NVIDIA` / `AMD`，不含任何 `GameSub/` 文件、保留界面入口且为内置更新器默认通道，提供 Ed25519 签名在线更新清单 `Veyra-portable-update-v1.json`）与电台字幕完整四库版（`NVIDIA-RadioSub` / `AMD-RadioSub` 双分卷 `.zip.001`/`.zip.002`，根目录 `GameSub/` 预装 `localizationplus-db-2026.12.7` 电台/播客+音乐歌词+NPC+警频四库，首启自动展开且后续在线更新标准版不被覆盖）。核心包含：补帧丝滑（`fgSmooth`）与 60→30 智能兼容联动及固定 60/120 Hz & G-SYNC 节奏修复、后台无感切效、VFG 性能优化版边缘白边与拖影修复、`HudLock` 补帧前擦除与 `SubtitleHold` 弹出/世界 UI 防撕裂重构、D3D12 交换链内字幕与全 HUD 管线（录制/即时回放/虚拟摄像机默认双层后置合成）、上游 [`liusihang/Veyra-LocalizationPlus`](https://github.com/liusihang/Veyra-LocalizationPlus) `dev-26.12.7` 同步与致谢、覆盖安装白名单残留清理与跨版本私有脏缓存清理、内置字幕时间轴对齐、Issue #570 与全量 PR/P0 修复。[完整更新说明](RELEASE_NOTES_2.2.5.md) · [对应源码](https://github.com/Likely7/Veyra-NRVideo/releases/tag/v2.2.5-sources) · [工作日志](WORKLOG.md)。
 
-本次只切换和同步源码主线，未新建 Windows 构建或 Release。已存在的安装包不会因主线切换自动更新。官方基底升级过程见 [2.2.4 基底升级记录](GAMESUB_BASE_2.2.4.md)。
+[Veyra 2.2.4](https://github.com/Likely7/Veyra-NRVideo/releases/tag/v2.2.4) 正式发布，提供 NVIDIA 和 AMD 安装器、便携版及 Ed25519 签名在线更新索引。[完整更新说明](RELEASE_NOTES_2.2.4.md) · [对应源码](https://github.com/Likely7/Veyra-NRVideo/releases/tag/v2.2.4-sources)。
 
-以下为上游及前序任务的历史状态。
+[2.2.3 历史发行](https://github.com/Likely7/Veyra-NRVideo/releases/tag/v2.2.3) · [完整更新](RELEASE_NOTES_2.2.3.md) · [对应源码](https://github.com/Likely7/Veyra-NRVideo/releases/tag/v2.2.3-sources)。
 
-更新于 2026-12-01（本地 main 已含 2.2.3 开发内容与发布前准备，未发版）。[Veyra 2.2.2](https://github.com/Likely7/Veyra-NRVideo/releases/tag/v2.2.2)提供 NVIDIA 和 AMD 安装器及便携版。[完整更新与实测数据](RELEASE_NOTES_2.2.2.md) · [构建与对应源码](BUILD_2.2.2.md)。
+[2.2.2 历史发行](https://github.com/Likely7/Veyra-NRVideo/releases/tag/v2.2.2) · [完整更新](RELEASE_NOTES_2.2.2.md) · [构建记录](BUILD_2.2.2.md)。
 
 [2.2.1 历史发行](https://github.com/Likely7/Veyra-NRVideo/releases/tag/v2.2.1) · [构建记录](BUILD_2.2.1.md)。
 

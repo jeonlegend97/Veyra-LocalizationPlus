@@ -1,10 +1,6 @@
 # 开发与验证入口
 
-当前主线为 **2.2.4 + GameSub / `main`**（2026-12-06）。本机源码：`/Users/liusihang/.codex/worktrees/veyra-version-223/Veyra-GameSub`；版本以 `CMakeLists.txt` 和 [当前状态](CURRENT_STATUS.md) 为准。警频 UI 与全量 metadata 联动源码已纳入主线，数据库仍为外部资源。
-
-以下路径、构建示例及验收结果是 2026-11-19 的上游历史记录，不能作为本次 2.2.4 已重新构建的证明。新构建应明确指定当前主线 checkout，并使用独立构建目录。
-
-## 历史开发与验证入口（2026-11-19）
+本 fork 当前主线为 **2.2.5 + GameSub / `main`**（2026-12-08），本机工作区为 `/Users/liusihang/.codex/worktrees/veyra-main-225-261208/Veyra-GameSub`。[本次整合与验证](GAMESUB_BASE_2.2.5.md)。下方带历史日期的 Windows 路径和构建回执不代表本次已重新构建。
 
 更新：2026-11-19。[当前状态](CURRENT_STATUS.md) · [本轮修复](PS5_SDR_CODE_VALUES_2026-11-19.md) · [执行规则](../AGENTS.md)。
 

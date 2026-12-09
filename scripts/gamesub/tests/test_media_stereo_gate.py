@@ -322,7 +322,7 @@ class MediaStereoGateTests(unittest.TestCase):
         gate.reset()
         self.assertFalse(gate.update(match(109.5, None, aid='other', pos=2.), 109.5))
 
-    def test_rejected_media_needs_continuous_balance_before_restore(self):
+    def test_rejected_media_needs_recent_balanced_support_before_restore(self):
         source = self.sources['radio']
         pcm = np.column_stack((source, source*10**(-10/20)))
         with self.engine(('radio',)) as engine:
@@ -334,8 +334,44 @@ class MediaStereoGateTests(unittest.TestCase):
                         'gamesub.media_balance.matched_stereo_difference',
                         return_value=(difference, 4 if difference is not None else 0)):
                     snapshot = self.feed(engine, pcm, end)
-                    self.assertEqual(bool(snapshot['captions']), end == 7.5)
+                    self.assertEqual(bool(snapshot['captions']), end >= 6.5)
             self.assertAlmostEqual(self.measurement(engine, 'radio').offset_seconds, 7.5, delta=.06)
+
+    def test_reentry_restores_normal_media_despite_interleaved_missing_measurements(self):
+        for rid in ('radio', 'podcast', 'music'):
+            source = self.sources[rid]
+            gains = np.ones(len(source), np.float32)
+            gains[:round(2.5*RATE)] = 10**(-10/20)
+            pcm = np.column_stack((source, source*gains))
+            with self.subTest(rid=rid), self.engine((rid,)) as engine:
+                self.assertEqual(self.lock(engine, pcm)['captions'], [])
+                for end, difference in [(3., 0.), (3.5, None), (4., 0.), (4.5, None),
+                                        (5., 0.), (5.5, None), (6., 0.)]:
+                    with patch('gamesub.media_balance.matched_stereo_difference',
+                               return_value=(difference, 8 if difference is not None else 0)):
+                        snapshot = self.feed(engine, pcm, end)
+                    self.assertEqual(bool(snapshot['captions']), end == 6., (rid, end))
+                    if rid == 'music':
+                        self.assertEqual(snapshot['music'] is not None, end == 6.)
+                self.assertAlmostEqual(self.measurement(engine, rid).offset_seconds, 6., delta=.06)
+
+    def test_recovery_cannot_borrow_expired_balance_or_ignore_new_rejection(self):
+        gate = MediaStereoGate(CFG)
+        def observe(end, difference):
+            match = Match('radio', end-100., end, .9, 20, 0, 0.,
+                          media_stereo_difference_db=difference)
+            return gate.update(match, end)
+        self.assertTrue(observe(102., 10.))
+        for end in (102.5, 103., 103.5):
+            self.assertTrue(observe(end, 0.))
+        for end in (104., 105., 106., 107., 108.):
+            self.assertTrue(observe(end, None))
+        for end in (108.5, 109.):
+            self.assertTrue(observe(end, 0.))
+        self.assertTrue(observe(109.5, 10.))
+        for end in (110., 111., 112.):
+            self.assertTrue(observe(end, 0.))
+        self.assertFalse(observe(113., 0.))
 
     def test_protocol_clears_target_lyrics_while_other_channels_continue(self):
         source = self.sources['music']

@@ -8,6 +8,7 @@ from .vendor import stft
 MEDIA_CHANNELS = frozenset(('radio', 'podcast', 'music'))
 MEDIA_STEREO_LIMIT_DB = 8.
 MEDIA_STEREO_RECOVERY_SECONDS = 1.5
+MEDIA_STEREO_RECOVERY_WINDOW_SECONDS = 3.
 _HOP = 256
 _WINDOW = np.hanning(514)[1:-1]
 
@@ -19,18 +20,21 @@ def media_stereo_suppressed(match):
 
 
 class MediaStereoGate:
-    """Keep a rejection until fresh, continuous balanced observations restore it."""
+    """Keep a rejection until enough recent balance survives occasional missing peaks."""
     def __init__(self, cfg):
         self.cfg = cfg
         self.reset()
 
     def reset(self):
-        self.audio_id = self.origin = self.last_capture = self.balanced_since = None
+        self.audio_id = self.origin = self.last_capture = None
+        self.balanced = []
         self.blocked = False
 
     def update(self, match, end):
+        window = max(MEDIA_STEREO_RECOVERY_WINDOW_SECONDS,
+                     MEDIA_STEREO_RECOVERY_SECONDS+2*self.cfg.interval)
+        self.balanced = [t for t in self.balanced if 0 <= end-t <= window+1e-6]
         if match is None or match.capture_timestamp != end:
-            self.balanced_since = None
             return self.blocked
         if self.last_capture is not None and end <= self.last_capture:
             return self.blocked
@@ -38,23 +42,24 @@ class MediaStereoGate:
         if match.audio_id != self.audio_id or abs(origin-self.origin) >= self.cfg.jump:
             self.reset()
             self.audio_id, self.origin = match.audio_id, origin
-        previous = self.last_capture
         self.last_capture = end
         difference = match.media_stereo_difference_db
         if difference is None or not math.isfinite(difference):
             # Missing peaks or a continuation without channel measurements are
             # not evidence that a previously rejected source became balanced.
-            self.balanced_since = None
+            pass
         elif media_stereo_suppressed(match):
             self.blocked = True
-            self.balanced_since = None
+            self.balanced.clear()
         elif self.blocked:
-            if (self.balanced_since is None or previous is None
-                    or end-previous > 1.6*self.cfg.interval):
-                self.balanced_since = end
-            if end-self.balanced_since >= MEDIA_STEREO_RECOVERY_SECONDS-1e-6:
+            self.balanced.append(end)
+            # Both support count and elapsed capture time matter: a missing
+            # window does not erase valid balance, and waiting alone adds none.
+            support = (len(self.balanced)-1)*self.cfg.interval
+            if (support >= MEDIA_STEREO_RECOVERY_SECONDS-1e-6
+                    and end-self.balanced[0] >= MEDIA_STEREO_RECOVERY_SECONDS-1e-6):
                 self.blocked = False
-                self.balanced_since = None
+                self.balanced.clear()
         return self.blocked
 
 

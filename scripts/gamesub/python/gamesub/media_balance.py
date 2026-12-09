@@ -1,4 +1,5 @@
 """Left/right evidence at peaks matched to one media recording and position."""
+import math
 import numpy as np
 
 from .vendor import stft
@@ -6,6 +7,7 @@ from .vendor import stft
 
 MEDIA_CHANNELS = frozenset(('radio', 'podcast', 'music'))
 MEDIA_STEREO_LIMIT_DB = 8.
+MEDIA_STEREO_RECOVERY_SECONDS = 1.5
 _HOP = 256
 _WINDOW = np.hanning(514)[1:-1]
 
@@ -14,6 +16,46 @@ def media_stereo_suppressed(match):
     difference = getattr(match, 'media_stereo_difference_db', None)
     # An exactly 8dB float32 gain can differ by a fraction of a micro-dB.
     return difference is not None and abs(difference) > MEDIA_STEREO_LIMIT_DB+1e-6
+
+
+class MediaStereoGate:
+    """Keep a rejection until fresh, continuous balanced observations restore it."""
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.reset()
+
+    def reset(self):
+        self.audio_id = self.origin = self.last_capture = self.balanced_since = None
+        self.blocked = False
+
+    def update(self, match, end):
+        if match is None or match.capture_timestamp != end:
+            self.balanced_since = None
+            return self.blocked
+        if self.last_capture is not None and end <= self.last_capture:
+            return self.blocked
+        origin = end-match.offset_seconds
+        if match.audio_id != self.audio_id or abs(origin-self.origin) >= self.cfg.jump:
+            self.reset()
+            self.audio_id, self.origin = match.audio_id, origin
+        previous = self.last_capture
+        self.last_capture = end
+        difference = match.media_stereo_difference_db
+        if difference is None or not math.isfinite(difference):
+            # Missing peaks or a continuation without channel measurements are
+            # not evidence that a previously rejected source became balanced.
+            self.balanced_since = None
+        elif media_stereo_suppressed(match):
+            self.blocked = True
+            self.balanced_since = None
+        elif self.blocked:
+            if (self.balanced_since is None or previous is None
+                    or end-previous > 1.6*self.cfg.interval):
+                self.balanced_since = end
+            if end-self.balanced_since >= MEDIA_STEREO_RECOVERY_SECONDS-1e-6:
+                self.blocked = False
+                self.balanced_since = None
+        return self.blocked
 
 
 def matched_stereo_difference(window, cfg, count, hits):

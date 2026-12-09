@@ -14,7 +14,7 @@ import numpy as np
 from .config import Config
 from .fingerprint import Library, resample_audio
 from .live import Display, Engine
-from .media_balance import MEDIA_CHANNELS, media_stereo_suppressed
+from .media_balance import MEDIA_CHANNELS
 from .web import Server
 
 
@@ -530,7 +530,7 @@ class _Stream:
                           channels=captions)
             return
         line = display.line
-        if (media_stereo_suppressed(line.match)
+        if (display.media_stereo_suppressed
                 and (getattr(display, 'source_kind', '') in MEDIA_CHANNELS
                      or getattr(display, 'music', None) is not None)
                 and self.presented_police is None):

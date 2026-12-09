@@ -15,7 +15,7 @@ import soundfile as sf
 from gamesub.config import Config
 from gamesub.fingerprint import Library, Match
 from gamesub.live import Display
-from gamesub.media_balance import matched_stereo_difference, media_stereo_suppressed
+from gamesub.media_balance import MediaStereoGate, matched_stereo_difference, media_stereo_suppressed
 from gamesub.multi import AudioWindow, MultiEngine
 from gamesub.resources import Resource
 from gamesub.tracker import Timeline
@@ -270,9 +270,11 @@ class MediaStereoGateTests(unittest.TestCase):
             self.assertIsNone(self.feed(engine, pcm, 3.)['music'])
             self.assertEqual(self.measurement(engine, 'music').audio_id, 'music-audio')
             self.assertIsNone(self.feed(engine, pcm, 3.5)['music'])
-            restored = self.feed(engine, pcm, 4.)
+            for end in (4., 4.5, 5.):
+                self.assertIsNone(self.feed(engine, pcm, end)['music'])
+            restored = self.feed(engine, pcm, 5.5)
             self.assertIsNotNone(restored['music'])
-            self.assertAlmostEqual(restored['music']['position_seconds'], 4., delta=.06)
+            self.assertAlmostEqual(restored['music']['position_seconds'], 5.5, delta=.06)
             engine.reset()
             self.assertIsNone(engine.snapshot(104.)['music'])
 
@@ -286,6 +288,54 @@ class MediaStereoGateTests(unittest.TestCase):
             snapshot = self.lock(engine, self.sources['radio'])
             self.assertIsNone(self.measurement(engine, 'radio').media_stereo_difference_db)
             self.assertEqual([c['channel'] for c in snapshot['captions']], ['radio'])
+
+    def test_rejected_media_stays_hidden_when_measurement_is_missing(self):
+        for rid in ('radio', 'podcast', 'music'):
+            source = self.sources[rid]
+            pcm = np.column_stack((source, source*10**(-10/20)))
+            for stream in ((False, True) if rid != 'podcast' else (False,)):
+                with self.subTest(rid=rid, stream=stream), self.engine((rid,), stream=stream) as engine:
+                    self.assertEqual(self.lock(engine, pcm)['captions'], [])
+                    with patch('gamesub.media_balance.matched_stereo_difference', return_value=(None, 0)):
+                        for end in (3., 3.5, 4.):
+                            snapshot = self.feed(engine, pcm, end)
+                            self.assertIsNone(self.measurement(engine, rid).media_stereo_difference_db)
+                            self.assertEqual(snapshot['captions'], [], 'unknown balance reopened rejected media')
+                            self.assertIsNone(snapshot['music'])
+
+    def test_recovery_rejects_old_evidence_and_is_scoped_to_playback(self):
+        gate = MediaStereoGate(CFG)
+        def match(end, difference, aid='radio', pos=None):
+            return Match(aid, end-100. if pos is None else pos, end, .9, 20, 0, 0.,
+                         media_stereo_difference_db=difference)
+        self.assertTrue(gate.update(match(102., 10.), 102.))
+        balanced = match(102.5, 0.)
+        self.assertTrue(gate.update(balanced, 102.5))
+        self.assertTrue(gate.update(balanced, 104.))  # A retained match is not fresh balance.
+        self.assertTrue(gate.update(None, 104.5))
+        self.assertTrue(gate.update(match(105., 0.), 105.))
+        self.assertTrue(gate.update(match(107., 0.), 107.))  # A skipped interval breaks recovery.
+        self.assertFalse(gate.update(match(107.5, None, aid='other'), 107.5))
+        self.assertTrue(gate.update(match(108., 10., aid='other'), 108.))
+        self.assertFalse(gate.update(match(108.5, None, aid='other', pos=1.), 108.5))
+        self.assertTrue(gate.update(match(109., 10., aid='other', pos=1.5), 109.))
+        gate.reset()
+        self.assertFalse(gate.update(match(109.5, None, aid='other', pos=2.), 109.5))
+
+    def test_rejected_media_needs_continuous_balance_before_restore(self):
+        source = self.sources['radio']
+        pcm = np.column_stack((source, source*10**(-10/20)))
+        with self.engine(('radio',)) as engine:
+            self.assertEqual(self.lock(engine, pcm)['captions'], [])
+            observations = [(3., None), (3.5, 7.9), (4., 8.1), (4.5, 8.),
+                            (5., 8.), (5.5, None), (6., 0.), (6.5, 0.), (7., 0.), (7.5, 0.)]
+            for end, difference in observations:
+                with self.subTest(end=end, difference=difference), patch(
+                        'gamesub.media_balance.matched_stereo_difference',
+                        return_value=(difference, 4 if difference is not None else 0)):
+                    snapshot = self.feed(engine, pcm, end)
+                    self.assertEqual(bool(snapshot['captions']), end == 7.5)
+            self.assertAlmostEqual(self.measurement(engine, 'radio').offset_seconds, 7.5, delta=.06)
 
     def test_protocol_clears_target_lyrics_while_other_channels_continue(self):
         source = self.sources['music']

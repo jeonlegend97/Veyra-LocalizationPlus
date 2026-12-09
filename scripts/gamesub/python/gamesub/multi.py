@@ -14,7 +14,7 @@ from scipy.signal import resample_poly
 
 from .fingerprint import mono
 from .live import Display, Engine
-from .media_balance import MEDIA_CHANNELS, media_stereo_suppressed
+from .media_balance import MEDIA_CHANNELS
 from .police_metadata import PoliceState
 from .vendor.landmark import landmarks2hashes
 
@@ -279,7 +279,8 @@ class Channel:
                     if current == self.generation and not self.closed and publish:
                         # Publish an immutable-in-practice copy; in-flight reset can't resurrect it.
                         published = Display()
-                        for name in ('line', 'title', 'duration', 'cues', 'level', 'work_ms', 'music'):
+                        for name in ('line', 'title', 'duration', 'cues', 'level', 'work_ms', 'music',
+                                     'media_stereo_blocked'):
                             setattr(published, name, getattr(display, name))
                         if hasattr(display, 'source_kind'):
                             published.source_kind = display.source_kind
@@ -309,7 +310,7 @@ class Channel:
 
     def caption(self, now, offset):
         with self.cv:
-            if self.resource.id in MEDIA_CHANNELS and media_stereo_suppressed(self.published.line.match):
+            if self.resource.id in MEDIA_CHANNELS and self.published.media_stereo_suppressed:
                 return None
             offset_ms = round(offset*1000)
             held = getattr(self, 'npc_caption', None)

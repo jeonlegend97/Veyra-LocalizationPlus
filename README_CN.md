@@ -24,7 +24,7 @@
 
 **LocalizationPlus 希望把这些声音变成玩家能够理解的字幕。** 它识别已收录的游戏音频、定位播放进度，并显示同步的原文与译文。我们的目标不是只翻译菜单或过场动画，而是让不同语言的玩家都能更完整地体验游戏世界。
 
-**LocalizationPlus 是基于 [Veyra](https://github.com/Likely7/Veyra-NRVideo) 的独立社区本地化项目。** Veyra 提供采集、播放和 GPU 渲染平台；LocalizationPlus 负责游戏音频识别、字幕匹配、显示系统和多语言内容。本仓库的 README 介绍 LocalizationPlus，Veyra 自身的视频增强功能请见[官方仓库](https://github.com/Likely7/Veyra-NRVideo)。
+**LocalizationPlus 是集成在 [Veyra](https://github.com/Likely7/Veyra-NRVideo) 中的游戏字幕与本地化增强模块。** 它基于 Veyra 的采集、播放和 GPU 渲染能力，增加游戏音频识别、字幕匹配、专用 HUD 和多语言内容支持。LocalizationPlus 与 Veyra 的播放器协同运行，而不是一个需要单独启动的播放器。Veyra 自身的视频增强功能请见[官方仓库](https://github.com/Likely7/Veyra-NRVideo)。
 
 ## 我们实现了什么
 
@@ -57,11 +57,11 @@ LocalizationPlus HUD → Veyra 画面
 
 ### 同一个游戏世界，让更多语言的玩家共同理解
 
-我们已经建立了独立仓库：
+我们为全球翻译协作建立了专门的仓库：
 
 **[GTA6LocalizationPlus-Translations — 全球语言翻译协作计划](https://github.com/liusihang/GTA6LocalizationPlus-Translations)**
 
-它不再要求每个翻译者修改播放器或接触音频识别算法。**本仓库维护识别引擎、字幕与 HUD；翻译仓库独立维护原文、社区译文、术语、审核流程和语言包。**
+翻译者不必修改 Veyra 播放器代码，也不需要接触音频识别算法。**本仓库维护集成在 Veyra 中的识别、字幕和 HUD 功能；翻译协作仓库负责原文、社区译文、术语、审核流程和语言包。**
 
 - **四类翻译资源：** 电台/播客、音乐歌词、NPC 对话、警用无线电。
 - **按语境整理的翻译工作表：** 根据节目、歌曲、对话或音轨分组，提供英文原文、简中参考与上下文。
@@ -94,15 +94,15 @@ LocalizationPlus HUD → Veyra 画面
 
 **其他语言包：** 兼容语言包发布后可从[翻译仓库 Releases](https://github.com/liusihang/GTA6LocalizationPlus-Translations/releases)下载。跨仓库规范约定语言资源位于 `GameSub/languages/<locale>/`；独立语言选择和各频道语言设置是否可用，取决于播放器的实际发行版本。翻译仓库尚无语言包时，仍可使用这里发布的现有简繁字幕数据库。
 
-## 三个项目如何分工
+## Veyra、LocalizationPlus 与全球翻译计划的关系
 
 | 项目 | 职责 |
 | --- | --- |
-| **[LocalizationPlus（本仓库）](https://github.com/liusihang/Veyra-LocalizationPlus)** | 音频识别集成、字幕逻辑、游戏专用 HUD、运行组件和兼容播放器发行。 |
-| **[全球语言翻译计划](https://github.com/liusihang/GTA6LocalizationPlus-Translations)** | 翻译工作表、社区协作与审核、术语库、字幕 ID/修订规范、语言包生成。 |
-| **[Veyra 官方项目](https://github.com/Likely7/Veyra-NRVideo)** | 视频播放、采集、串流、GPU 增强和渲染平台。 |
+| **[Veyra 官方项目](https://github.com/Likely7/Veyra-NRVideo)** | 提供视频播放、采集、串流、GPU 增强与渲染能力，是 LocalizationPlus 的宿主播放器。 |
+| **[LocalizationPlus（本仓库）](https://github.com/liusihang/Veyra-LocalizationPlus)** | 集成在 Veyra 中的音频识别、游戏字幕、歌词、警频 HUD 与本地化增强模块，并提供相应组件和兼容发行包。 |
+| **[全球语言翻译计划](https://github.com/liusihang/GTA6LocalizationPlus-Translations)** | 面向各语种贡献者的翻译工作表、社区审核、术语库和语言包生成协作仓库。 |
 
-由于 LocalizationPlus 与 Veyra 播放器集成，本源码仓库仍包含 Veyra 的相关代码。Veyra 本体及其原始作者的贡献归属于上游项目。通用的视频增强介绍、硬件要求和 Veyra 更新日志请查看[官方 README](https://github.com/Likely7/Veyra-NRVideo)。
+LocalizationPlus 的功能直接集成到 Veyra 播放器中，本源码仓库包含相应的 Veyra 源码与增强模块代码。Veyra 本体及其原始作者的贡献归属于上游项目。通用的视频增强介绍、硬件要求和 Veyra 更新日志请查看[官方 README](https://github.com/Likely7/Veyra-NRVideo)。
 
 ## 开发、反馈与下载安全
 
@@ -111,4 +111,4 @@ LocalizationPlus HUD → Veyra 画面
 - **只从上述官方 GitHub Releases 下载文件。** 单独下载 Veyra 时请使用 [Likely7 官方发行页](https://github.com/Likely7/Veyra-NRVideo/releases)，并核对提供的 SHA-256。
 - 代码许可及第三方声明：[GPL-3.0](LICENSE)、[NOTICE](NOTICE.md)、[第三方声明](THIRD_PARTY_NOTICES.md)。
 
-LocalizationPlus 是独立社区项目，不代表 Rockstar Games 或 Take-Two Interactive，也未获得其官方认可。相关游戏名称和商标属于各自权利人。
+LocalizationPlus 是面向 Veyra 的社区增强模块，并非 Rockstar Games 或 Take-Two Interactive 的官方功能，也未获得其官方认可。相关游戏名称和商标属于各自权利人。

@@ -1,5 +1,15 @@
 # 当前工作日志
 
+## 2026-12-10 · Veyra-LocalizationPlus 2.2.5.2 字幕细黑边
+
+- 为路人、电台、播客及当前歌词加上细黑边，保留中英字幕位置、换行、亮度和来源颜色。左右对照及歌词裁切已在 Qt 6.8.3 渲染验证。本次更新只替换显示 QML，完整字幕库沿用 12 月 9 日版本。
+
+## 2026-12-09 · Veyra-LocalizationPlus 2.2.5.2（`dev-26.12.8`）
+
+- HDR 字幕亮度可选 100、150、203、250、300、350、400、450、500 尼特，默认 203 尼特。「电台、播客和歌词过滤」为可关闭的实验功能；8 dB 规则保留，补齐缺测防闪烁和重新上车后恢复字幕的逻辑。[过滤行为与回归](GAMESUB_MEDIA_STEREO_GATE.md)
+- 警频字幕区分「军方」和「空中单位」。与本版配套的字幕库在 1,172 条通信补录上再增 209 条零英里基地及军方语音，最终警频库修订为 `fbfd7951f9248df597f4d28649f27ffede2230469c902f6e290e89e15dd49963`。数据库随完整字幕库和官方 2.2.5 RadioSub 四库版升级包交付；四个 ZIP 与安装说明在 NAS 的 `GTA6Video/outputs/Veyra-LocalizationPlus-2.2.5.2/`。
+- 交付验收：Windows NVIDIA 和 AMD 隔离副本通过官方四库版升级、启动、四库加载和回退；完整库 ZIP 手动解压后通过离线准备、警频文件校验和四库加载。Windows 游戏内的过滤表现未在本批重新实测。社区语言包及目录调整继续在独立分支。
+
 ## 2026-12-07 2.2.5 发布补强：覆盖残留与私有脏缓存自动清理、录制/回放/虚拟摄像机双层后置合成与完整四库电台字幕打包（本地 `main`，未推送 / 未发版）
 
 按用户复查反馈补齐三项核心能力并重打 4 个 2.2.5 便携压缩包：① **覆盖安装残留自动清理与跨版本私有脏缓存清理**：新增 `include/veyra/base/PortableCleanup.h` 与 `include/veyra/ui/StartupCacheCleanup.h`，`Launcher.cpp` 启动前按 `app/package-manifest.json` 严格白名单（校验版本/风味/条目数≥50/`veyra_qml_ui.exe` 精确体积）删除 `app/` 内旧版覆盖遗留的过期 DLL/着色器/QML 及 Layout v1 `versions/*` 目录与根 `d3dcompiler_47.dll`，自动将 2.2.4 升级后可能遗留在 `rollback/GameSub/` 的字幕库迁回根目录 `GameSub/`，保护 `runtime_local/`、`logs/`、`GameSub/`、`rollback/` 不受影响；`apps/veyra-qml/main.cpp` 在版本/清单变化后首次启动自动清理私有 `cache/ngx/` 与 `GameSub/__pycache__`（`.pyc`/Numba `.nbc`/`.nbi`），`QmlDiskCache` 将 `GameSub/ui/` 纳入缓存哈希，严禁触碰系统/驱动全局 `DXCache`/`ComputeCache`；② **录制 / 即时回放 / 虚拟摄像机后置双层字幕与全 HUD 默认合成（零干扰补帧）**：升级 `shaders/RgbToNv12.hlsl`（`RecordHudNv12.dxil`）支持 Layer 0 经典字幕/实时翻译与 Layer 1 GameSub HUD（电台/音乐歌词/NPC/警频 HUD）双纹理归一化矩形线性混合（SDR & HDR10 PQ 203-nit，普通 `RgbToNv12.dxil` 零改动），`LiveRecorder`（手动录制 + 即时回放）与 `VirtualCamera` 统一共享 `EngineController::captureOverlays()` 且严格在 `PresentCaptureFanout`（所有 NR/SR/光流/补帧之后）执行，`recordGameSubHud` 与 `virtualCameraSubtitles` 默认改为开启并同步 10 语词表（`4,947` 条 0 缺译）；③ **完整四库电台字幕包**：下载并逐一 SHA-256 校验 `liusihang/Veyra-LocalizationPlus` `localizationplus-db-2026.12.7` 全套四库（电台/播客、音乐歌词、NPC v5、警频情报），补齐 `zstandard==0.25.0`、`numba==0.68.1`、`llvmlite==0.50.0`、`llvmlite.libs`、`pyaudiowpatch` 与双原生加速 DLL，统一打包至便携根目录 `<prefix>/GameSub/`（位于 `app/` 之外，首次启动由 `Launcher.cpp::prepareGameSub()` 自动展开，后续通过内置更新器升级标准版时完整保留）。验证：`veyra_portable_cleanup_tests` 33/0、`veyra_qml_cache_tests` PASS、RTX 5070 调试层 `veyra_record_overlay_gpu_tests` 43/0（SDR + HDR10 双层合成，0 D3D12 错误）、`veyra_gpu_overlay_tests` 109/0、`veyra_virtualcam_gpu_tests` 596/0、`veyra_record_multipass_pref_tests` 68/0、`ctest -R veyra_live_timing` 1/1 PASS、`scripts/i18n/extract.py --check` & `veyra_ui_i18n_tests` 0 失败、`veyra_qml_quick_tests` **393/0/1**，`claude/vfg-smooth-20261206` 与 `claude/vfg-border-20261207` 受保护文件保持 0 字节偏差。

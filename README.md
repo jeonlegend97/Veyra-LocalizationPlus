@@ -24,7 +24,7 @@ A game world is more than its main story. Radio hosts, songs, pedestrians, phone
 
 **LocalizationPlus brings those voices into the picture.** It recognizes known audio in the game, follows its playback position and displays synchronized source-language and translated subtitles. The goal is to make more of GTA VI accessible to players worldwide, not just translate a menu or a cutscene.
 
-LocalizationPlus is a **distinct, community-led localization project built on [Veyra](https://github.com/Likely7/Veyra-NRVideo)**. Veyra supplies the capture, playback and GPU rendering platform; LocalizationPlus develops the game-audio recognition, subtitle, HUD and language-resource experience. This is **not** Veyra's general video-enhancement documentation.
+**LocalizationPlus is a game-subtitle and localization enhancement module integrated into [Veyra](https://github.com/Likely7/Veyra-NRVideo).** It builds on Veyra's capture, playback and GPU rendering capabilities to add game-audio recognition, synchronized subtitles, dedicated HUD elements and multilingual content support. It runs within the Veyra player, not as a separate application. For Veyra's general video-enhancement features, see the [upstream project](https://github.com/Likely7/Veyra-NRVideo).
 
 ## What LocalizationPlus adds
 
@@ -57,7 +57,7 @@ Recognition runs locally against **prepared, compatible reference libraries**. I
 
 ### One game world. Many languages. Built together.
 
-**[GTA6LocalizationPlus-Translations](https://github.com/liusihang/GTA6LocalizationPlus-Translations)** is our dedicated international community translation project. The player and recognition engine live here; **source transcripts, translation contributions, terminology and localized subtitle-pack workflows live in the separate Translations repository**.
+**[GTA6LocalizationPlus-Translations](https://github.com/liusihang/GTA6LocalizationPlus-Translations)** is the dedicated repository for our international community translation initiative. This repository contains LocalizationPlus's Veyra-integrated recognition, subtitle and HUD code; **the Translations repository coordinates source transcripts, community contributions, terminology, review and language-pack workflows**.
 
 The translation workflow is designed so that people can contribute a single line, one song, one radio show or a complete language — without developing the recognition engine.
 
@@ -92,15 +92,15 @@ The currently published v2 player packages are based on Veyra **2.2.2 / 2.2.4**;
 
 **Future and community language packs:** when a compatible pack is published in [Translations Releases](https://github.com/liusihang/GTA6LocalizationPlus-Translations/releases), follow that pack's instructions. The cross-repository format places locale resources under `GameSub/languages/<locale>/`; support for per-channel/independent language selection depends on the installed player build. Do not mistake an empty language-pack Releases page for a missing player download.
 
-## The projects and their roles
+## How LocalizationPlus fits into Veyra
 
 | Project | Responsibility |
 | --- | --- |
-| **[LocalizationPlus (this repository)](https://github.com/liusihang/Veyra-LocalizationPlus)** | Audio recognition integration, subtitle behavior, game-specific HUD, runtime and compatible player releases. |
-| **[Global Translation Initiative](https://github.com/liusihang/GTA6LocalizationPlus-Translations)** | Translation worksheets, community review, terminology, source/cue contracts and language-pack generation. |
-| **[Veyra](https://github.com/Likely7/Veyra-NRVideo)** | Upstream video/capture/streaming, GPU enhancement and rendering platform. |
+| **[Veyra](https://github.com/Likely7/Veyra-NRVideo)** | The host player: video playback, capture, streaming, GPU enhancement and rendering. |
+| **[LocalizationPlus (this repository)](https://github.com/liusihang/Veyra-LocalizationPlus)** | An enhancement module within Veyra for audio recognition, game subtitles, lyrics, police HUD and localization, plus compatible components and releases. |
+| **[Global Translation Initiative](https://github.com/liusihang/GTA6LocalizationPlus-Translations)** | A collaboration repository for translators: worksheets, community review, terminology and language-pack generation. |
 
-This source repository includes Veyra code because LocalizationPlus is integrated with that player. Credit for the upstream player belongs to its original authors. For Veyra's general installation, GPU features and release notes, use the [official Veyra project](https://github.com/Likely7/Veyra-NRVideo).
+LocalizationPlus works inside the Veyra player, so this source repository contains Veyra code alongside the enhancement module. Credit for the upstream player belongs to its original authors. For Veyra's general installation, GPU features and release notes, use the [official Veyra project](https://github.com/Likely7/Veyra-NRVideo).
 
 ## Development, issues & safety
 
@@ -109,4 +109,4 @@ This source repository includes Veyra code because LocalizationPlus is integrate
 - **Download only from the project GitHub Releases linked above.** For upstream Veyra binaries, use [Likely7's official Releases](https://github.com/Likely7/Veyra-NRVideo/releases). Check provided SHA-256 checksums before installing.
 - Source licensing and third-party attributions: [GPL-3.0](LICENSE), [NOTICES](NOTICE.md), [third-party notices](THIRD_PARTY_NOTICES.md).
 
-LocalizationPlus is an independent community project. It is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. GTA and related names belong to their respective owners.
+LocalizationPlus is a community-developed enhancement module for Veyra, not an official Rockstar Games or Take-Two Interactive feature and not endorsed by either company. GTA and related names belong to their respective owners.

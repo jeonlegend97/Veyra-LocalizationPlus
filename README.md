@@ -1,6 +1,6 @@
 <div align="center">
 
-# LocalizationPlus
+# Veyra-LocalizationPlus
 
 **Making the voices of GTA VI understandable — one language at a time.**
 
@@ -22,11 +22,11 @@ Audio-driven, real-time subtitles for the conversations, music, and broadcasts t
 
 A game world is more than its main story. Radio hosts, songs, pedestrians, phone calls, and police dispatches all carry stories of their own — yet most of that audio is easy to miss when you don't speak the original language.
 
-**LocalizationPlus** recognizes known game audio in real time, tracks its playback position, and displays synchronized original and translated subtitles.
+**Veyra-LocalizationPlus** recognizes known game audio in real time, tracks its playback position, and displays synchronized original and translated subtitles.
 
 It is built as a localization and subtitle enhancement module inside **[Veyra](https://github.com/Likely7/Veyra-NRVideo)**, using Veyra's capture, playback, and GPU rendering pipeline to add audio recognition, bilingual subtitles, and game-specific HUD overlays. For Veyra's general video-enhancement features, see the [upstream project](https://github.com/Likely7/Veyra-NRVideo).
 
-## What LocalizationPlus adds
+## What Veyra-LocalizationPlus adds
 
 | Experience | Features |
 | --- | --- |
@@ -75,20 +75,20 @@ See the [locale registry](https://github.com/liusihang/GTAVI-LocalizationPlus-Tr
 
 See [SPEC.md](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/blob/main/SPEC.md) for file rules, locale codes, and database compatibility details.
 
-## How LocalizationPlus fits into Veyra
+## How Veyra-LocalizationPlus fits into Veyra
 
 | Project | Role |
 | --- | --- |
 | **[Veyra](https://github.com/Likely7/Veyra-NRVideo/releases)** | Official player releases from upstream `main`, including playback, capture, streaming, and GPU enhancement. |
-| **[LocalizationPlus (this repo)](https://github.com/liusihang/Veyra-LocalizationPlus/releases)** | Shared audio fingerprint libraries and development of the Veyra enhancement module. The team prepares early builds for internal testing. |
+| **[Veyra-LocalizationPlus (this repo)](https://github.com/liusihang/Veyra-LocalizationPlus/releases)** | Shared audio fingerprint libraries and development of the Veyra enhancement module. The team prepares early builds for internal testing. |
 | **[Global Translation Initiative](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/releases)** | Subtitle packs released separately from the player and fingerprint libraries. |
 
 LocalizationPlus integrates directly into Veyra, so this repository includes upstream Veyra code. See the release notes for the features and resources supported by each build.
 
 ## Development, issues & safety
 
-- **Docs:** [GameSub multi-resource architecture](scripts/gamesub/MULTI_RESOURCES.md) · [Runtime and subtitle integration](docs/RADIO_PODCAST_SUBTITLES.md) · [2.2.5 source integration notes](docs/GAMESUB_BASE_2.2.5.md)
-- **Issues:** report recognition, installation, or HUD bugs in [LocalizationPlus issues](https://github.com/liusihang/Veyra-LocalizationPlus/issues); report translation or terminology feedback in [Translations issues](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/issues).
+- **Docs:** [Veyra-LocalizationPlus subtitle resource architecture](scripts/gamesub/MULTI_RESOURCES.md) · [Runtime and subtitle integration](docs/RADIO_PODCAST_SUBTITLES.md) · [2.2.5 source integration notes](docs/GAMESUB_BASE_2.2.5.md)
+- **Issues:** report recognition, installation, or HUD bugs in [Veyra-LocalizationPlus issues](https://github.com/liusihang/Veyra-LocalizationPlus/issues); report translation or terminology feedback in [Translations issues](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/issues).
 - **Downloads:** use the release pages above and verify published SHA-256 checksums before installing.
 - **License & notices:** [GPL-3.0](LICENSE) · [NOTICE](NOTICE.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 

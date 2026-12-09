@@ -1,6 +1,6 @@
 <div align="center">
 
-# LocalizationPlus
+# Veyra-LocalizationPlus
 
 **让 GTA VI 世界中的每一种声音，都有机会被听懂。**
 
@@ -22,11 +22,11 @@
 
 游戏世界的故事不只发生在主线剧情里。电台主持人、歌曲、路人、电话和警用无线电都承载着自己的故事。但如果听不懂原本的语言，玩家就很容易错过这些内容。
 
-**LocalizationPlus** 实时识别已收录的游戏音频，跟踪其播放进度，并同步显示原文与翻译字幕。
+**Veyra-LocalizationPlus** 实时识别已收录的游戏音频，跟踪其播放进度，并同步显示原文与翻译字幕。
 
 它是集成在 **[Veyra](https://github.com/Likely7/Veyra-NRVideo)** 中的本地化与字幕增强模块，基于 Veyra 的采集、播放和 GPU 渲染管线，增加音频识别、双语字幕和游戏专用 HUD。Veyra 自身的视频增强功能请见[上游项目](https://github.com/Likely7/Veyra-NRVideo)。
 
-## LocalizationPlus 提供哪些功能
+## Veyra-LocalizationPlus 提供哪些功能
 
 | 内容 | 功能 |
 | --- | --- |
@@ -75,20 +75,20 @@ LocalizationPlus HUD，经 Veyra 渲染
 
 文件规范、语种代码及数据库兼容要求详见 [SPEC.md](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/blob/main/SPEC.md)。
 
-## LocalizationPlus 与 Veyra 的关系
+## Veyra-LocalizationPlus 与 Veyra 的关系
 
 | 项目 | 职责 |
 | --- | --- |
 | **[Veyra](https://github.com/Likely7/Veyra-NRVideo/releases)** | 播放器正式版由上游 `main` 发行，提供播放、采集、串流和 GPU 增强。 |
-| **[LocalizationPlus（本仓库）](https://github.com/liusihang/Veyra-LocalizationPlus/releases)** | 提供共用声纹库，开发 Veyra 的字幕增强功能，并准备抢先内测版。 |
+| **[Veyra-LocalizationPlus（本仓库）](https://github.com/liusihang/Veyra-LocalizationPlus/releases)** | 提供共用声纹库，开发 Veyra 的字幕增强功能，并准备抢先内测版。 |
 | **[全球语言翻译计划](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/releases)** | 独立发布字幕包。译文更新走这个渠道。 |
 
 LocalizationPlus 直接集成在 Veyra 中，因此本仓库包含上游 Veyra 代码。具体版本支持哪些功能和资源，请查看对应的发行说明。
 
 ## 开发、反馈与下载安全
 
-- **文档：** [GameSub 多资源架构](scripts/gamesub/MULTI_RESOURCES.md) · [运行时与字幕集成](docs/RADIO_PODCAST_SUBTITLES.md) · [2.2.5 源码集成记录](docs/GAMESUB_BASE_2.2.5.md)
-- **问题反馈：** 音频识别、安装或 HUD 问题请提交至 [LocalizationPlus Issues](https://github.com/liusihang/Veyra-LocalizationPlus/issues)；翻译与术语问题请提交至 [Translations Issues](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/issues)。
+- **文档：** [Veyra-LocalizationPlus 多资源架构](scripts/gamesub/MULTI_RESOURCES.md) · [运行时与字幕集成](docs/RADIO_PODCAST_SUBTITLES.md) · [2.2.5 源码集成记录](docs/GAMESUB_BASE_2.2.5.md)
+- **问题反馈：** 音频识别、安装或 HUD 问题请提交至 [Veyra-LocalizationPlus Issues](https://github.com/liusihang/Veyra-LocalizationPlus/issues)；翻译与术语问题请提交至 [Translations Issues](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/issues)。
 - **下载安全：** 请使用上方对应的 GitHub Releases，安装前核对已公布的 SHA-256。
 - **许可与声明：** [GPL-3.0](LICENSE) · [NOTICE](NOTICE.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
 

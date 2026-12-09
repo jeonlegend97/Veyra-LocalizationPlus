@@ -1,4 +1,4 @@
-# LocalizationPlus — English
+# Veyra-LocalizationPlus — English
 
 The English project overview is maintained in [README.md](README.md). For the Simplified Chinese version, see [README_CN.md](README_CN.md).
 

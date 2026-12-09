@@ -78,11 +78,12 @@ class Display:
         return (media_stereo_suppressed(self.line.match) if self.media_stereo_blocked is None
                 else self.media_stereo_blocked)
 
-    def snapshot(self,now=None):
+    def snapshot(self, now=None, *, filter_stereo=True):
         now=time.monotonic() if now is None else now
         with self.lock:
             l=self.line
-            media_blocked = (self.source_kind in MEDIA_CHANNELS or self.music is not None) and self.media_stereo_suppressed
+            media_blocked = (filter_stereo and (self.source_kind in MEDIA_CHANNELS or self.music is not None)
+                             and self.media_stereo_suppressed)
             active=l.state=='LOCKED' and now<l.expires and not media_blocked
             pos=l.pos+now-l.stamp if active else 0.
             active=active and 0<=pos<=self.duration

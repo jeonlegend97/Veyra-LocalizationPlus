@@ -100,7 +100,7 @@ class MediaStereoGateTests(unittest.TestCase):
                             source_text=rid, translated_text=rid, capture_timestamp=102., valid_until_us=110_000_000)
                         engine.channels.append(SimpleNamespace(resource=SimpleNamespace(id=rid),
                             cv=threading.Condition(), published=Display(), error='', processed_windows=0,
-                            replaced_windows=0, caption=lambda *args, c=caption: c, submit=lambda *args: None,
+                            replaced_windows=0, caption=lambda *args, c=caption, **kwargs: c, submit=lambda *args: None,
                             set_npc_mode=lambda *args, **kwargs: None, reset=lambda: None,
                             close=lambda *args, **kwargs: None))
                 yield engine
@@ -211,6 +211,12 @@ class MediaStereoGateTests(unittest.TestCase):
             self.assertIsNone(caption.kwargs['valid_until_us'])
             self.assertEqual(caption.kwargs['reason'], 'media_stereo')
             self.assertEqual(display.line.audio_id, 'radio-audio')
+            stream._accept(worker.FrameType.CONFIG, 1, 0, b'{"media_stereo_filter":false}')
+            stream.publish(display, 102_125_000)
+            self.assertEqual(output.call_args.kwargs['source'], 'Radio programme')
+            stream._accept(worker.FrameType.CONFIG, 1, 0, b'{"media_stereo_filter":true}')
+            stream.publish(display, 102_150_000)
+            self.assertIsNone(output.call_args.kwargs['valid_until_us'])
             display.line = replace(display.line, match=replace(match, media_stereo_difference_db=0.))
             stream.publish(display, 102_200_000)
             caption = [call for call in output.call_args_list if call.args[0] == 'caption'][-1]
@@ -373,7 +379,7 @@ class MediaStereoGateTests(unittest.TestCase):
             self.assertTrue(observe(end, 0.))
         self.assertFalse(observe(113., 0.))
 
-    def test_protocol_clears_target_lyrics_while_other_channels_continue(self):
+    def test_protocol_can_toggle_target_lyrics_while_other_channels_continue(self):
         source = self.sources['music']
         gains = np.ones(len(source), np.float32)
         gains[round(2.5*RATE):] = 10**(-10/20)
@@ -386,11 +392,18 @@ class MediaStereoGateTests(unittest.TestCase):
                 stream.publish(engine, 102_500_000)
                 self.feed(engine, pcm, 3.)
                 stream.publish(engine, 103_000_000)
+                stream._accept(worker.FrameType.CONFIG, 1, 0, b'{"media_stereo_filter":false}')
+                stream.publish(engine, 103_025_000)
+                stream._accept(worker.FrameType.CONFIG, 1, 0, b'{"media_stereo_filter":true}')
+                stream.publish(engine, 103_050_000)
             songs = [call.kwargs['music'] for call in output.call_args_list if call.args[0] == 'music']
-            self.assertIsNotNone(songs[0])
-            self.assertIsNone(songs[-1])
+            self.assertEqual([song is not None for song in songs], [True, False, True, False])
+            self.assertEqual(songs[2]['audio_id'], songs[0]['audio_id'])
+            self.assertGreater(songs[2]['position_seconds'], songs[0]['position_seconds'])
             captions = [call for call in output.call_args_list if call.args[0] == 'caption']
-            self.assertEqual({c['channel'] for c in captions[-1].kwargs['channels']}, {'npc', 'police_dispatch'})
+            unaffected = {'npc', 'police_dispatch'}
+            self.assertEqual([{c['channel'] for c in call.kwargs['channels']} for call in captions],
+                             [unaffected | {'music'}, unaffected, unaffected | {'music'}, unaffected])
 
 
 if __name__ == '__main__':

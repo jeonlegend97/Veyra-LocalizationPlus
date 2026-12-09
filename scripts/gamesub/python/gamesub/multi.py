@@ -308,9 +308,10 @@ class Channel:
             if lib is not None:
                 lib.close()
 
-    def caption(self, now, offset):
+    def caption(self, now, offset, *, filter_stereo=True):
         with self.cv:
-            if self.resource.id in MEDIA_CHANNELS and self.published.media_stereo_suppressed:
+            if (filter_stereo and self.resource.id in MEDIA_CHANNELS
+                    and self.published.media_stereo_suppressed):
                 return None
             offset_ms = round(offset*1000)
             held = getattr(self, 'npc_caption', None)
@@ -361,6 +362,7 @@ class Channel:
             if presenter.offset_ms != offset_ms:
                 presenter = self.presentation = channel_presentation(self.resource.config)
             presenter.offset_ms = offset_ms
+            presenter.media_stereo_filter = filter_stereo
             presenter.publish(display, round(now*1e6))
             s = presenter.caption
             if not s or not s.get('valid_until_us') or s['valid_until_us'] <= round(now*1e6):
@@ -377,10 +379,10 @@ class Channel:
                 self.npc_caption = offset_ms, caption
             return caption
 
-    def music(self, now, offset):
+    def music(self, now, offset, *, filter_stereo=True):
         with self.cv:
             self.published.offset = offset
-            return self.published.snapshot(now).get('music')
+            return self.published.snapshot(now, filter_stereo=filter_stereo).get('music')
 
     def close(self, wait=True):
         with self.cv:
@@ -747,7 +749,7 @@ class MultiEngine:
         for channel in self.channels:
             channel.reset()
 
-    def snapshot(self, now=None):
+    def snapshot(self, now=None, *, filter_stereo=True):
         now = time.monotonic() if now is None else now
         discovery = getattr(self, 'discovery', None)
         rescue = getattr(self, 'rescue_discovery', None)
@@ -767,7 +769,7 @@ class MultiEngine:
         for channel in self.channels:
             if hasattr(channel,'captions'):
                 captions.extend(channel.captions(now,self.offset))
-            elif (value:=channel.caption(now,self.offset)):
+            elif (value:=channel.caption(now,self.offset,filter_stereo=filter_stereo)):
                 captions.append(value)
         captions.sort(key=lambda c: (-c['priority'], c['channel']))
         # audio_id identifies the same stored source across packs, including
@@ -780,7 +782,7 @@ class MultiEngine:
                 seen.add(key)
         # Only the song resource owns the lyric timeline. In particular,
         # metadata on a broadcast/dialogue track cannot replace it.
-        song = next((channel.music(now, self.offset) for channel in self.channels
+        song = next((channel.music(now, self.offset, filter_stereo=filter_stereo) for channel in self.channels
                      if channel.resource.id == 'music'), None)
         police_reset = getattr(self, 'police_reset_pending', None)
         self.police_reset_pending = None

@@ -105,8 +105,18 @@ class Library:
         self.an.target_sr=cfg.rate
         self.overlap_an=Analyzer(cfg.overlap_density) if cfg.overlap_density>cfg.density else None
         if self.overlap_an is not None: self.overlap_an.target_sr=cfg.rate
+        try:
+            self._load_tracks()
+        except BaseException:
+            self.db.close()
+            raise
+
+    def _load_tracks(self):
         self.tracks={n:(i,title,d) for n,i,title,d in self.db.execute('SELECT n,id,title,duration FROM tracks')}
         self.by_id={i:n for n,(i,_,_) in self.tracks.items()}
+
+    def track_duration(self, n):
+        return self.tracks[n][2]
 
     def hashes(self,y):
         return self._hashes(y,self.an)
@@ -248,7 +258,7 @@ class Library:
                 origin,count,last=verified
                 age=max(0.,dur-last*frame)
                 observed=origin*frame+dur
-                if age<=min(.30,self.cfg.fresh) and 0<=observed<=self.tracks[n][2]:
+                if age<=min(.30,self.cfg.fresh) and 0<=observed<=self.track_duration(n):
                     return Evidence(continuation=Match(id,observed,end,
                                           round(min(1.,count/(2*self.cfg.min_votes)),4),count,0,age))
             # No independently supported current position. The standard pass
@@ -285,7 +295,7 @@ class Library:
 
         def candidate(n,d,hits,span):
             pos=d*frame+dur
-            if not 0<=pos<=self.tracks[n][2]+.12: return None
+            if not 0<=pos<=self.track_duration(n)+.12: return None
             if not hits or (max(t for _,t in hits)-min(t for _,t in hits))*frame<span: return None
             # Use the target peak, including its distance from the first peak.
             ends={t+(h&63) for h,t in hits if t+(h&63)>=fresh_frame}

@@ -8,11 +8,11 @@
 
 [English](README.md) · [简体中文](README_CN.md)
 
-[**下载 LocalizationPlus**](https://github.com/liusihang/Veyra-LocalizationPlus/releases) · [**下载字幕数据库**](https://github.com/liusihang/Veyra-LocalizationPlus/releases) · [**参与全球语言翻译计划**](https://github.com/liusihang/GTA6LocalizationPlus-Translations)
+[**下载 Veyra 正式版**](https://github.com/Likely7/Veyra-NRVideo/releases) · [**下载声纹库**](https://github.com/liusihang/Veyra-LocalizationPlus/releases) · [**下载字幕包**](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/releases) · [**参与字幕翻译**](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations)
 
 [![GitHub Stars](https://img.shields.io/github/stars/liusihang/Veyra-LocalizationPlus?style=flat-square&logo=github)](https://github.com/liusihang/Veyra-LocalizationPlus/stargazers)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
-[![社区翻译](https://img.shields.io/badge/Translations-contributors_welcome-8A2BE2?style=flat-square)](https://github.com/liusihang/GTA6LocalizationPlus-Translations/blob/main/CONTRIBUTING.md)
+[![社区翻译](https://img.shields.io/badge/Translations-contributors_welcome-8A2BE2?style=flat-square)](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/blob/main/CONTRIBUTING.md)
 
 </div>
 
@@ -55,41 +55,41 @@ LocalizationPlus HUD，经 Veyra 渲染
 
 ## 全球语言翻译计划 · Global Translation Initiative
 
-全球社区翻译集中在 **[GTA6LocalizationPlus-Translations](https://github.com/liusihang/GTA6LocalizationPlus-Translations)** 仓库。原文、术语和语言包构建流程与播放器、识别引擎分开维护。你可以贡献一句对白、一首歌曲、一期电台节目，或参与某个语种的完整翻译。
+**[LocalizationPlus · Global Translation Initiative](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations)** 是独立的字幕仓库，维护原文、术语、社区译文和字幕包。团队目前只维护简体中文和部分繁体中文。其他语种开放社区贡献，可以从一句对白、一首歌或一期节目开始。
 
 - **四类内容：** 电台/播客、音乐、NPC 对话和警用无线电。
 - **保留语境的翻译工作表：** 按节目、歌曲、对话或音轨分组的 TSV 文件，包含原文和简体中文参考。
 - **可审核的 PR 流程：** 使用稳定的字幕 ID、术语表和自动化 Pull Request 校验。
 - **版本化语言包：** 接受的翻译可构建为 SQLite 字幕数据库和可下载的语言包。
 
-[语种配置](https://github.com/liusihang/GTA6LocalizationPlus-Translations/blob/main/config/locales.json)目前列出了 **10 个开放社区贡献的目标语种**：简体中文、繁体中文、拉美西班牙语、西班牙语、巴西葡萄牙语、日语、韩语、法语、德语和俄语。已登记的语种不代表翻译全部完成，也不代表语言包已正式发布。
+开放社区贡献的语种见[语种列表](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/blob/main/config/locales.json)。
 
-**[进入全球翻译仓库](https://github.com/liusihang/GTA6LocalizationPlus-Translations)** · [贡献指南](https://github.com/liusihang/GTA6LocalizationPlus-Translations/blob/main/CONTRIBUTING.md) · [术语表](https://github.com/liusihang/GTA6LocalizationPlus-Translations/tree/main/glossary) · [语言包发布页](https://github.com/liusihang/GTA6LocalizationPlus-Translations/releases)
+**[进入全球翻译仓库](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations)** · [贡献指南](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/blob/main/CONTRIBUTING.md) · [术语表](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/tree/main/glossary) · [语言包发布页](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/releases)
 
 ### 四步参与翻译
 
-1. **选择类别：** 下载[电台](https://github.com/liusihang/GTA6LocalizationPlus-Translations/blob/main/worksheets/translation-kit.radio.zip?raw=1)、[音乐](https://github.com/liusihang/GTA6LocalizationPlus-Translations/blob/main/worksheets/translation-kit.music.zip?raw=1)、[NPC](https://github.com/liusihang/GTA6LocalizationPlus-Translations/blob/main/worksheets/translation-kit.npc.zip?raw=1) 或[警频](https://github.com/liusihang/GTA6LocalizationPlus-Translations/blob/main/worksheets/translation-kit.police_unified.zip?raw=1)翻译工作包。
+1. **选择类别：** 下载[电台](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/blob/main/worksheets/translation-kit.radio.zip?raw=1)、[音乐](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/blob/main/worksheets/translation-kit.music.zip?raw=1)、[NPC](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/blob/main/worksheets/translation-kit.npc.zip?raw=1) 或[警频](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/blob/main/worksheets/translation-kit.police_unified.zip?raw=1)翻译工作包。
 2. **结合上下文翻译：** 打开 `INDEX.tsv`，选定分组 TSV，仅填写标记为 `translate` 的行的 `translation` 列；`context-only` 行不修改。欢迎只提交部分译文。
 3. **发起 Pull Request：** 在 Fork 中将修改后的 TSV 放入 `submissions/<locale>/`，不要改动原文、字幕 ID 或修订字段。
 4. **校验与构建：** GitHub 自动检查提交内容；合并的译文进入后续数据库构建，并可随版本发布为语言包。
 
-文件规范、语种代码及数据库兼容要求详见 [SPEC.md](https://github.com/liusihang/GTA6LocalizationPlus-Translations/blob/main/SPEC.md)。
+文件规范、语种代码及数据库兼容要求详见 [SPEC.md](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/blob/main/SPEC.md)。
 
 ## LocalizationPlus 与 Veyra 的关系
 
 | 项目 | 职责 |
 | --- | --- |
-| **[Veyra](https://github.com/Likely7/Veyra-NRVideo)** | 宿主播放器，提供视频播放、采集、串流、GPU 增强和渲染能力。 |
-| **[LocalizationPlus（本仓库）](https://github.com/liusihang/Veyra-LocalizationPlus)** | Veyra 内的增强模块，负责音频识别、游戏字幕、歌词、警频 HUD 以及兼容播放器发行。 |
-| **[全球语言翻译计划](https://github.com/liusihang/GTA6LocalizationPlus-Translations)** | 社区翻译协作仓库，维护工作表、术语、审核流程和语言包。 |
+| **[Veyra](https://github.com/Likely7/Veyra-NRVideo/releases)** | 播放器正式版由上游 `main` 发行，提供播放、采集、串流和 GPU 增强。 |
+| **[LocalizationPlus（本仓库）](https://github.com/liusihang/Veyra-LocalizationPlus/releases)** | 提供共用声纹库，开发 Veyra 的字幕增强功能，并准备抢先内测版。 |
+| **[全球语言翻译计划](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/releases)** | 独立发布字幕包。译文更新走这个渠道。 |
 
-LocalizationPlus 直接集成在 Veyra 中，因此本仓库包含上游 Veyra 代码。通用安装说明、GPU 功能和上游版本发布信息请查看 [Likely7/Veyra-NRVideo](https://github.com/Likely7/Veyra-NRVideo)。
+LocalizationPlus 直接集成在 Veyra 中，因此本仓库包含上游 Veyra 代码。具体版本支持哪些功能和资源，请查看对应的发行说明。
 
 ## 开发、反馈与下载安全
 
 - **文档：** [GameSub 多资源架构](scripts/gamesub/MULTI_RESOURCES.md) · [运行时与字幕集成](docs/RADIO_PODCAST_SUBTITLES.md) · [2.2.5 源码集成记录](docs/GAMESUB_BASE_2.2.5.md)
-- **问题反馈：** 音频识别、安装或 HUD 问题请提交至 [LocalizationPlus Issues](https://github.com/liusihang/Veyra-LocalizationPlus/issues)；翻译与术语问题请提交至 [Translations Issues](https://github.com/liusihang/GTA6LocalizationPlus-Translations/issues)。
-- **下载安全：** 只从上方链接的 GitHub Releases 下载程序和数据库；单独下载 Veyra 请使用 [Likely7 官方发行页](https://github.com/Likely7/Veyra-NRVideo/releases)，安装前核对 SHA-256。
+- **问题反馈：** 音频识别、安装或 HUD 问题请提交至 [LocalizationPlus Issues](https://github.com/liusihang/Veyra-LocalizationPlus/issues)；翻译与术语问题请提交至 [Translations Issues](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/issues)。
+- **下载安全：** 请使用上方对应的 GitHub Releases，安装前核对已公布的 SHA-256。
 - **许可与声明：** [GPL-3.0](LICENSE) · [NOTICE](NOTICE.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
 
 LocalizationPlus 是面向 Veyra 的社区开发增强模块，并非 Rockstar Games 或 Take-Two Interactive 的官方功能，也未获得其认可。GTA 及相关商标属于各自权利人。

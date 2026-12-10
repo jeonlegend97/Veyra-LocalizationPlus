@@ -1342,7 +1342,7 @@ Item {
     // measured detail sections of tests/qml; the known appearance becomes the person title.
     readonly property bool headingFromPerson: false
     function personTitleShown(p, slot) {
-        return !(headingFromPerson && slot === 0) && ["嫌疑人","嫌犯"].indexOf(personTitle(p)) < 0
+        return !(headingFromPerson && slot === 0) && (["嫌疑人","嫌犯"].indexOf(personTitle(p)) < 0 || p.dyeMarked === true || String(p.marking || "").indexOf("染料") >= 0)
     }
     // Height of one person block: name (unless generic) + appearance line (icon) + one row per garment.
     function personBlockHeight(p, slot) {
@@ -2092,6 +2092,7 @@ Item {
                                         }
                                         DispatchTicker {
                                             objectName: "policeMobilityValue"
+                                            alignShortRight: root.statusMirrored
                                             textObjectName: "policeMobilityValueLine"
                                             Layout.minimumWidth: 0
                                             Layout.alignment: Qt.AlignVCenter
@@ -2151,6 +2152,7 @@ Item {
                                         }
                                         DispatchTicker {
                                             objectName: "policeLocationValue"
+                                            alignShortRight: root.statusMirrored
                                             Layout.minimumWidth: 0
                                             Layout.alignment: Qt.AlignVCenter
                                             Layout.fillWidth: true
@@ -2242,13 +2244,20 @@ Item {
                                             }
                                             Rectangle {
                                                 objectName: "policeIdentityBadge"
-                                                visible: false
-                                                implicitWidth: identityText.implicitWidth
-                                                implicitHeight: 0
+                                                Layout.alignment: Qt.AlignVCenter
+                                                visible: root.identityInAppearanceHeader
+                                                implicitWidth: Math.ceil(identityText.implicitWidth) + 8
+                                                implicitHeight: 16
+                                                color: "transparent"
+                                                border.width: 1
+                                                border.color: Qt.rgba(1,1,1,0.28)
                                                 HudText {
                                                     id: identityText
                                                     objectName: "policeIdentityLabel"
+                                                    anchors.centerIn: parent
                                                     text: root.suspectsObj ? String(root.suspectsObj.label || "身份已确认") : "身份已确认"
+                                                    color: root.cText2
+                                                    font.pixelSize: root.pxAge
                                                 }
                                             }
                                         }
@@ -3259,7 +3268,7 @@ Item {
                         color: root.cSourceText
                         font.family: root.englishFont
                         font.pixelSize: root.pxSource
-                        font.weight: Font.Normal
+                        font.weight: Font.Medium
                         font.letterSpacing: root.pxSource*root.radioTracking
                         xStretch: root.radioStretch
                         centerShortText: false

@@ -1181,8 +1181,31 @@ Item {
                 updatedAt: Math.min(...rows.map(r => r.updatedAt))}))
         }
         const rank = {suspect_a: 0, suspect_b: 1, suspect_single: 2, jason_duval: 3, lucia_caminos: 4}
-        return columns.filter(p => p.subjectId !== "suspect_c")
-            .sort((a,b) => (rank[a.subjectId] ?? 5) - (rank[b.subjectId] ?? 5)).slice(0,2)
+        const people = columns.filter(p => p.subjectId !== "suspect_c")
+            .sort((a,b) => (rank[a.subjectId] ?? 5) - (rank[b.subjectId] ?? 5))
+        // The engine may label one suspect's reports differently (suspect_single,
+        // unattributed, separate report ids). Without evidence of two people, the
+        // garments belong under that person's appearance line in one column.
+        const generic = ["unattributed", "suspect_single", "inherit_composed_subject"]
+        const named = people.map(p => String(p.subjectId)).filter((id,i,a) => generic.indexOf(id) < 0 && a.indexOf(id) === i)
+        const several = suspectsObj !== null && (suspectsObj.state === "multiple" || suspectsObj.state === "split")
+        // Two different descriptions stay apart: they may be two people.
+        const described = people.filter(p => appearanceText(p).length > 0)
+        if (people.length > 1 && !several && named.length <= 1 && described.length <= 1) {
+            const lead = people.find(p => generic.indexOf(String(p.subjectId)) < 0)
+                || people.find(p => appearanceText(p).length) || people[0]
+            const rows = {}
+            for (const p of people) for (const r of p.rows)
+                if (!rows[r.part] || Number(r.updatedAt) >= Number(rows[r.part].updatedAt)) rows[r.part] = r
+            const order = ["headgear","top","fullBody","bottom"]
+            const merged = Object.assign({}, lead, {rows: order.filter(k => rows[k]).map(k => rows[k])})
+            if (!appearanceText(merged).length) {
+                const described = people.find(p => appearanceText(p).length)
+                if (described) { merged.description = described.description; merged.marking = described.marking }
+            }
+            return [merged]
+        }
+        return people.slice(0,2)
     }
     readonly property int clothingRowCount: Math.min(3,Math.max(0,...appearanceColumns.map(p => p.rows.length)))
     readonly property real personColumnWidth: (statusContent.width - (appearanceColumns.length > 1 ? 24 : 0))
@@ -1215,7 +1238,19 @@ Item {
     function appearanceText(item) {
         const parts = [String(item.description || item.marking || "")]
             .filter((text,index,array) => text && array.indexOf(text) === index)
-        return parts.join(" · ") || (item.known === true || item.identityConfirmed === true ? "已知外貌" : "")
+        return tidyIdentity(parts.join(" · ")) || (item.known === true || item.identityConfirmed === true ? "已知外貌" : "")
+    }
+    // The engine appends every reported attribute, so one person can read
+    // "拉丁裔女性 · 健壮体型 · 女性 · 30多岁". Drop repeated or contained words
+    // ("女性" inside "拉丁裔女性") and order them ethnicity/gender, age, then the rest.
+    function tidyIdentity(text) {
+        const tokens = String(text || "").split(/\s*[·,，、]\s*/).map(t => t.trim()).filter(t => t.length > 0)
+        const kept = tokens.filter((t,i) => tokens.indexOf(t) === i
+            && !tokens.some(o => o !== t && o.length > t.length && o.indexOf(t) >= 0))
+        const rank = t => /(男|女|남성|여성|남자|여자|\bmale\b|\bfemale\b|\bman\b|\bwoman\b)/i.test(t) ? 0
+            : /(\d+\s*(多岁|岁|대|s\b)|年轻|中年|老年|젊은|중년|노년|young|middle.aged|elderly)/i.test(t) ? 1 : 2
+        return kept.map((t,i) => ({t: t, i: i})).sort((a,b) => rank(a.t)-rank(b.t) || a.i-b.i)
+            .map(x => x.t).join(" · ")
     }
     readonly property var threatObj: displayedStatus && displayedStatus.threat && displayedStatus.threat.label
                                       ? reportedFact(displayedStatus.threat) : null
@@ -2711,7 +2746,8 @@ Item {
                         width: root.revealWidth(majorEventWrapper.width,majorEventCard.revealProgress)
                         height: root.revealHeight(nominalHeight,majorEventCard.revealProgress)
                         radius: root.radiusPanel
-                        color: isCritical ? root.cDangerBg : isRadioReport ? root.cPlateBg : root.cWarnBg
+                        // v1.1 v2: one flat plate for every notice; risk lives in the label colour.
+                        color: root.cPlateBg
                         border.width: 0
                         border.color: isCritical ? root.wantedRed : isRadioReport ? root.cPlateStroke : root.cPlateStroke
                         clip: true
@@ -2721,24 +2757,42 @@ Item {
                             layoutDirection: root.statusMirrored ? Qt.RightToLeft : Qt.LeftToRight
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            anchors.leftMargin: 10
-                            width: Math.max(0,majorEventWrapper.width-20)
-                            spacing: 7
+                            anchors.leftMargin: root.statusHorizontalPadding
+                            width: Math.max(0,majorEventWrapper.width-2*root.statusHorizontalPadding)
+                            spacing: 8
 
-                            HudText {
-                                text: majorPresence.content ? root.stageGlyph(majorPresence.content.stage,majorPresence.content.unit,majorPresence.content.direction) : ""
-                                color: majorEventCard.isCritical ? root.wantedRed : root.cInkSecondary
-                                font.pixelSize: root.pxBody
+                            // The notice shows the same filled label the support row will hold.
+                            Rectangle {
+                                objectName: "policeSupportNoticeLabel"
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.maximumWidth: majorRow.width
+                                implicitWidth: Math.ceil(noticeLabel.implicitWidth) + 31
+                                implicitHeight: root.supportChipHeight
+                                radius: 3
+                                color: majorPresence.content ? root.stageTone(majorPresence.content.stage,majorPresence.content.unit,majorPresence.content.direction) : "transparent"
+                                RowLayout {
+                                    anchors.centerIn: parent
+                                    width: Math.min(parent.width-10, Math.ceil(noticeLabel.implicitWidth)+21)
+                                    spacing: 4
+                                    ClueIcon {
+                                        Layout.alignment: Qt.AlignVCenter
+                                        Layout.preferredWidth: root.clueIconSize
+                                        Layout.preferredHeight: root.clueIconSize
+                                        name: majorPresence.content ? root.stageIconName(majorPresence.content.stage,majorPresence.content.unit,majorPresence.content.direction) + "-glyph" : "stage-pending-glyph"
+                                    }
+                                    HudText {
+                                        id: noticeLabel
+                                        Layout.alignment: Qt.AlignVCenter
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        text: majorPresence.content ? root.stageLabel(majorPresence.content) : ""
+                                        color: "#FFFFFF"
+                                        font.pixelSize: root.pxBody
+                                        elide: Text.ElideRight
+                                    }
+                                }
                             }
-
-                            HudText {
-                                Layout.fillWidth: true
-                                text: majorPresence.content ? root.stageLabel(majorPresence.content) : ""
-                                horizontalAlignment: Text.AlignHCenter
-                                color: root.cInkPrimary
-                                font.pixelSize: root.pxBody
-                                elide: Text.ElideRight
-                            }
+                            Item { Layout.fillWidth: true }
 
                             HudText {
                                 visible: true
@@ -2754,7 +2808,7 @@ Item {
                             anchors.bottom: parent.bottom
                             height: 2
                             width: parent.width * majorEventCard.remainFrac
-                            color: majorEventCard.isCritical ? root.wantedRed : root.cInkSecondary
+                            color: majorPresence.content ? root.stageTone(majorPresence.content.stage,majorPresence.content.unit,majorPresence.content.direction) : root.cInkSecondary
                             opacity: 0.85
                         }
                     }
